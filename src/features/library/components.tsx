@@ -1,240 +1,249 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
-import {
-  Plus,
-  Folder,
-  ArrowUpRight,
-  BookOpen,
-  Files,
-  Target,
-  X,
-  ArrowRight,
-} from "lucide-react";
-import { useApi, post } from "@/components/api";
-import type { Module } from "./service";
+import { useEffect, useState } from "react";
+import { ArrowRight, ArrowUpRight, Plus, Upload } from "lucide-react";
+import { useLibrary } from "@/components/AppShell";
+import { api } from "@/components/api";
+import type { resumePaper } from "./overview";
+
+type Resume = ReturnType<typeof resumePaper>;
+
 export function Library() {
-  const { data: modules, error, reload } = useApi<Module[]>("/api/modules");
-  const [show, setShow] = useState(false),
-    [code, setCode] = useState(""),
-    [title, setTitle] = useState(""),
-    [formError, setFormError] = useState(""),
-    [busy, setBusy] = useState(false);
-  async function create(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
+  const { data, error, show } = useLibrary();
+  const [paper, setPaper] = useState<Resume>(null),
+    [loading, setLoading] = useState(true),
+    [failure, setFailure] = useState("");
+  useEffect(() => {
+    let alive = true;
+    let recent = "";
     try {
-      await post("/api/modules", { code, title });
-      await reload();
-      setShow(false);
-      setCode("");
-      setTitle("");
-    } catch (e) {
-      setFormError((e as Error).message);
-    } finally {
-      setBusy(false);
+      recent = localStorage.getItem("gimmeA.lastPaper") ?? "";
+    } catch {
+      /* Use the latest session on disk instead. */
     }
-  }
+    api<{ paper: Resume }>(
+      "/api/library/resume?paper=" + encodeURIComponent(recent),
+    )
+      .then(({ paper }) => {
+        if (alive) setPaper(paper);
+      })
+      .catch((e) => {
+        if (alive) setFailure(e.message);
+      })
+      .finally(() => {
+        if (alive) setLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const counts = new Map<string, number>();
+  for (const p of data?.papers ?? [])
+    counts.set(p.moduleId, (counts.get(p.moduleId) ?? 0) + 1);
   return (
     <>
-      <div className="eyebrow">
-        <span className="tiny-line" />A LITTLE PROGRESS, EVERY DAY
-      </div>
-      <div className="page-heading">
-        <div>
-          <h1>Your next A starts here.</h1>
-          <p>All your papers. A clearer way to practise.</p>
-        </div>
-        <button className="button primary" onClick={() => setShow(true)}>
-          <Plus size={17} />
+      <div className="ftitle">
+        <h1>
+          My library<span>.</span>
+        </h1>
+        <button onClick={() => show("create")}>
+          <Plus />
           New module
         </button>
       </div>
-      <section className="welcome-panel">
-        <div className="welcome-copy">
-          <span className="pill">
-            <SparkIcon />
-            FOCUSED PRACTICE
-          </span>
-          <h2>
-            Less paper shuffling.
-            <br />
-            More lightbulb moments.
-          </h2>
-          <p>
-            Turn your past papers into one question at a time.
-            <br />
-            Answer, understand, and keep moving forward.
-          </p>
-          <div className="welcome-steps">
-            <span>
-              <i>1</i>Import your JSON
-            </span>
-            <ArrowRight size={13} />
-            <span>
-              <i>2</i>Practise & understand
-            </span>
-            <ArrowRight size={13} />
-            <span>
-              <i>3</i>See your progress
-            </span>
-          </div>
-        </div>
-        <div className="paper-art" aria-hidden="true">
-          <div className="art-sheet back" />
-          <div className="art-sheet front">
-            <div className="art-top">
-              <span />
-              <span>QUESTION 01</span>
-            </div>
-            <div className="art-line long" />
-            <div className="art-line" />
-            <div className="art-answer">
-              <span>A</span>
-              <div />
-            </div>
-            <div className="art-answer selected">
-              <span>B</span>
-              <div />
-              <b>✓</b>
-            </div>
-            <div className="art-answer">
-              <span>C</span>
-              <div />
-            </div>
-          </div>
-          <div className="art-label">
-            <span>✦</span>One question closer.
-          </div>
-        </div>
-      </section>
-      <div className="section-heading">
-        <div>
-          <h2>
-            My modules <span className="count">{modules?.length || 0}</span>
-          </h2>
-          <p>A home for every subject you’re working on.</p>
-        </div>
-        <span className="subtle-label">YOUR LIBRARY</span>
-      </div>
-      {error && (
-        <p className="error" role="alert">
+      {error ? (
+        <p role="alert" className="error">
           {error}
         </p>
-      )}
-      <div className="module-grid">
-        {modules?.map((m, i) => (
-          <Link
-            className={`module-card color-${i % 4}`}
-            key={m.id}
-            href={`/modules/${m.id}`}
-          >
-            <div className="module-card-top">
-              <span className="folder-tile">
-                <Folder size={26} />
-              </span>
-              <ArrowUpRight size={19} />
+      ) : !data ? (
+        <p>Opening your library…</p>
+      ) : (
+        <div className="desktop">
+          <section>
+            <div className="resumehead">
+              Modules ({data.modules.length})<span className="dash" />
             </div>
-            <h3>{m.code}</h3>
-            <p>{m.title}</p>
-            <div className="module-card-bottom">
-              <span>Open module</span>
-              <ArrowRight size={16} />
-            </div>
-          </Link>
-        ))}
-        <button className="add-module-card" onClick={() => setShow(true)}>
-          <span>
-            <Plus size={24} />
-          </span>
-          <strong>
-            {modules?.length
-              ? "Add another module"
-              : "Create your first module"}
-          </strong>
-          <p>Give your papers a home.</p>
-        </button>
-      </div>
-      <div className="library-bottom">
-        <div>
-          <BookOpen size={19} />
-          <span>
-            <strong>Your papers, organized</strong>
-            <small>Keep every module in its own space.</small>
-          </span>
-        </div>
-        <div>
-          <Target size={19} />
-          <span>
-            <strong>Understand every answer</strong>
-            <small>Full explanations, right when you need them.</small>
-          </span>
-        </div>
-        <div>
-          <Files size={19} />
-          <span>
-            <strong>Pick up where you left off</strong>
-            <small>Your attempts and progress stay saved.</small>
-          </span>
-        </div>
-      </div>
-      {show && (
-        <div className="modal-backdrop">
-          <section
-            className="modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="new-module-title"
-          >
-            <button
-              className="icon-button close"
-              aria-label="Close"
-              onClick={() => setShow(false)}
-            >
-              <X size={20} />
-            </button>
-            <span className="folder-tile color-0">
-              <Folder size={25} />
-            </span>
-            <h2 id="new-module-title">A new space to practise.</h2>
-            <p>Create a module folder for its past papers.</p>
-            <form onSubmit={create}>
-              <label>
-                Module code
-                <input
-                  autoFocus
-                  required
-                  value={code}
-                  onChange={(e) => setCode(e.target.value)}
-                  placeholder="CS2100"
-                  maxLength={30}
-                />
-              </label>
-              <label>
-                Module name
-                <input
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="Computer Organisation"
-                  maxLength={120}
-                />
-              </label>
-              {formError && (
-                <p className="error" role="alert">
-                  {formError}
-                </p>
+            <div className="folders">
+              {data.modules.map((m, i) => {
+                const n = counts.get(m.id) ?? 0;
+                return (
+                  <Link
+                    key={m.id}
+                    href={`/modules/${m.id}`}
+                    className={"folder f" + (i % 5)}
+                    title={m.code + " · " + m.title}
+                  >
+                    <span className="folderback" />
+                    <span className="fileedge" />
+                    <span className="fileedge second" />
+                    <span className="tabcode">{m.code}</span>
+                    <span className="flap">
+                      <span>{m.title}</span>
+                      <small>
+                        {n} {n === 1 ? "paper" : "papers"}
+                        <ArrowUpRight />
+                      </small>
+                    </span>
+                  </Link>
+                );
+              })}
+              {!data.modules.length && (
+                <button className="folder f0" onClick={() => show("create")}>
+                  <span className="folderback" />
+                  <span className="flap">
+                    <span>Create your first module</span>
+                    <small>
+                      Start a folder
+                      <Plus />
+                    </small>
+                  </span>
+                </button>
               )}
-              <button className="button primary wide" disabled={busy}>
-                {busy ? "Creating…" : "Create module"}
-                <ArrowRight size={16} />
-              </button>
-            </form>
+            </div>
           </section>
+          {failure ? (
+            <p role="alert">{failure}</p>
+          ) : loading ? (
+            <p>Checking progress…</p>
+          ) : (
+            <Cover paper={paper} hasModules={!!data.modules.length} />
+          )}
         </div>
       )}
     </>
   );
 }
-function SparkIcon() {
-  return <span>✦</span>;
+function Cover({
+  paper: p,
+  hasModules,
+}: {
+  paper: Resume;
+  hasModules: boolean;
+}) {
+  const { show } = useLibrary();
+  const complete = p?.progress.state === "completed";
+  return (
+    <section className="resume">
+      <div className="resumehead">
+        {p?.sessionId
+          ? complete
+            ? "Recently completed"
+            : "Continue studying"
+          : p
+            ? "Ready to practise"
+            : "Getting started"}
+        <span className="dash" />
+      </div>
+      <div className="sheets">
+        <div className="cover">
+          <svg className="clip" viewBox="0 0 45 102">
+            <defs>
+              <linearGradient id="metal">
+                <stop stopColor="#615e54" />
+                <stop offset=".26" stopColor="#f6f6f5" />
+                <stop offset=".62" stopColor="#adaea8" />
+                <stop offset="1" stopColor="#625e52" />
+              </linearGradient>
+            </defs>
+            <path
+              fill="none"
+              stroke="url(#metal)"
+              strokeLinecap="round"
+              strokeWidth="4.5"
+              d="M6 25V21C6-2 36-2 36 21V77C36 98 12 98 12 79V32C12 19 28 19 28 32V72"
+            />
+          </svg>
+          {p ? (
+            <>
+              <div className="covermeta">
+                <span>{p.code}</span>
+                <span>
+                  {complete
+                    ? "Complete"
+                    : p.sessionId
+                      ? "In progress"
+                      : "Ready"}
+                </span>
+              </div>
+              <div className="covertitle">
+                <h2>{p.moduleTitle}</h2>
+                <p>{p.title}</p>
+              </div>
+              <div className="coverprogress">
+                <span>Questions answered</span>
+                <b>
+                  {p.progress.submitted} / {p.progress.included}
+                  <svg viewBox="0 0 100 53">
+                    <path
+                      d="M77 7C35 -2 0 15 5 34S100 52 95 22C92 5 61 2 35 10"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.4"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                </b>
+              </div>
+              <div className="steps">
+                {p.steps.map((q) => (
+                  <span
+                    key={q.questionId}
+                    title={q.number}
+                    className={[
+                      q.excluded ? "excluded" : q.submitted ? "filled" : "",
+                      q.current && !complete ? "focus" : "",
+                    ].join(" ")}
+                  >
+                    {q.number}
+                  </span>
+                ))}
+              </div>
+              <div className="hand">
+                {complete
+                  ? "All done!"
+                  : p.sessionId
+                    ? "You left off here"
+                    : "Ready when you are"}
+              </div>
+              <Link
+                className="button primary"
+                href={
+                  complete
+                    ? `/papers/${p.id}/summary?session=${p.sessionId}`
+                    : `/papers/${p.id}/practice`
+                }
+              >
+                {complete
+                  ? "View results"
+                  : p.sessionId
+                    ? "Resume question " + p.number
+                    : "Start practice"}
+                <ArrowRight />
+              </Link>
+            </>
+          ) : (
+            <>
+              <div className="covermeta">GimmeA</div>
+              <div className="covertitle">
+                <h2>{hasModules ? "Add a past paper" : "Your first paper"}</h2>
+                <p>
+                  {hasModules
+                    ? "Import a prepared JSON file, or open a module to upload PDFs."
+                    : "Create a module for your course, then import a past paper to start practising."}
+                </p>
+              </div>
+              <div className="hand">One question at a time</div>
+              <button
+                className="button primary"
+                onClick={() => show(hasModules ? "import" : "create")}
+              >
+                {hasModules ? "Choose a folder" : "Create a folder"}
+                {hasModules ? <Upload /> : <Plus />}
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+    </section>
+  );
 }

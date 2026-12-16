@@ -1,11 +1,32 @@
 import type { Metadata } from "next";
+import localFont from "next/font/local";
 import "./globals.css";
+import "./folio.css";
+import "./practice.css";
 import "katex/dist/katex.min.css";
 import { AppShell } from "@/components/AppShell";
+
+const sans = localFont({
+  src: "./fonts/dm-sans.woff2",
+  variable: "--sans",
+  weight: "100 1000",
+});
+const serif = localFont({
+  src: "./fonts/source-serif-4.woff2",
+  variable: "--serif",
+  weight: "200 900",
+});
+const ink = localFont({
+  src: "./fonts/caveat.woff2",
+  variable: "--ink-font",
+  weight: "400 700",
+});
+const mono = localFont({ src: "./fonts/plex.woff2", variable: "--plex" });
+
 export const metadata: Metadata = {
-  title: "Gimme A — Your practice space",
+  title: "GimmeA · Past papers",
   description:
-    "Your past papers. One question at a time. Immediate explanations and progress that stays with you.",
+    "Practise past papers one question at a time. Your work stays on this computer.",
 };
 export default function RootLayout({
   children,
@@ -13,7 +34,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
+    <html
+      lang="en"
+      className={`${sans.variable} ${serif.variable} ${ink.variable} ${mono.variable}`}
+    >
       <body>
         <AppShell>{children}</AppShell>
       </body>

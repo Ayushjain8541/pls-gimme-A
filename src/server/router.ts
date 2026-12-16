@@ -1,3 +1,4 @@
+import { libraryIndex, resumePaper } from "../features/library/overview";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
@@ -69,6 +70,11 @@ export async function handleRequest(
       p = url.pathname.split("/").filter(Boolean).slice(1),
       method = req.method;
     const body = () => readJson(req);
+    if (p[0] === "library" && method === "GET") {
+      if (p.length === 1) return json(libraryIndex(db));
+      if (p[1] === "resume")
+        return json({ paper: resumePaper(db, url.searchParams.get("paper")) });
+    }
     if (p[0] === "status" && method === "GET")
       return json({ aiConfigured: aiConfigured() });
     if (p[0] === "import-format" && method === "GET") {

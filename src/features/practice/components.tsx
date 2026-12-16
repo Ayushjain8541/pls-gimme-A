@@ -15,14 +15,22 @@ import {
 } from "lucide-react";
 import { api, post, useApi } from "@/components/api";
 import { RichContent } from "@/components/RichContent";
-import { StatusBadge } from "@/components/StatusBadge";
+import { AnswerSheet, PenMark } from "./answer-sheet";
+import { useLibrary } from "@/components/AppShell";
 import type { getSession, AttemptView } from "./service";
 import type { StudentResponse } from "@/domain/practice";
 import type { getSummary } from "./summary";
 import type { ChatMessage } from "@/features/followup/service";
 type SessionView = ReturnType<typeof getSession>;
 type PlayerItem = SessionView["questions"][number];
-export function Player({ paperId }: { paperId: string }) {
+export function Player({
+  paperId,
+  questionId,
+}: {
+  paperId: string;
+  questionId?: string;
+}) {
+  const { refresh, data } = useLibrary();
   const [session, setSession] = useState<SessionView | null>(null),
     [position, setPosition] = useState(0),
     [error, setError] = useState("");
@@ -30,6 +38,7 @@ export function Player({ paperId }: { paperId: string }) {
   const load = useCallback(async () => {
     if (!sessionId.current) return;
     const s = await api<SessionView>(`/api/sessions/${sessionId.current}`);
+    if (s.id !== sessionId.current) return;
     setSession(s);
     return s;
   }, []);
@@ -40,7 +49,13 @@ export function Player({ paperId }: { paperId: string }) {
         if (alive) {
           sessionId.current = s.id;
           setSession(s);
-          setPosition(s.position);
+          const selected = s.questions.findIndex((q) => q.id === questionId);
+          setPosition(selected < 0 ? s.position : selected);
+          try {
+            localStorage.setItem("gimmeA.lastPaper", paperId);
+          } catch {
+            /* The server can still restore the last session. */
+          }
         }
       })
       .catch((e) => {
@@ -49,13 +64,22 @@ export function Player({ paperId }: { paperId: string }) {
     return () => {
       alive = false;
     };
-  }, [paperId]);
+  }, [paperId, questionId]);
   useEffect(() => {
     const timer = setInterval(() => {
       void load().catch((e) => setError(e.message));
     }, 2000);
     return () => clearInterval(timer);
   }, [load]);
+  // A background assessment can finish after the student has changed questions.
+  const pendingCount =
+    session?.questions.filter((q) => q.attempt?.status === "pending").length ??
+    0;
+  const previousPending = useRef(0);
+  useEffect(() => {
+    if (pendingCount < previousPending.current) void refresh();
+    previousPending.current = pendingCount;
+  }, [pendingCount, refresh]);
   async function restart() {
     if (
       !window.confirm(
@@ -70,6 +94,9 @@ export function Player({ paperId }: { paperId: string }) {
       sessionId.current = s.id;
       setSession(s);
       setPosition(0);
+      if (questionId)
+        window.history.replaceState(null, "", window.location.pathname);
+      void refresh();
     } catch (e) {
       setError((e as Error).message);
     }
@@ -90,35 +117,30 @@ export function Player({ paperId }: { paperId: string }) {
       </>
     );
   const q = session.questions[position];
+  const moduleCode = data?.modules.find((m) => m.id === session.moduleId)?.code;
   return (
     <>
-      <div className="breadcrumb">
-        <Link href="/">My modules</Link>
-        <ChevronRight size={12} />
-        <Link href={`/modules/${session.moduleId}`}>Module</Link>
-        <ChevronRight size={12} />
-        <span>{session.title}</span>
-      </div>
-      <div className="page-heading player-heading">
-        <div>
-          <div className="eyebrow">ONE QUESTION CLOSER</div>
-          <h1>{session.title}</h1>
-          <p>
-            {session.progress.submitted} of {session.progress.included}{" "}
-            questions answered · Your progress is saved
-          </p>
-        </div>
-        <div className="inline-actions">
-          <StatusBadge state={session.progress.state} />
-          <button
-            className="icon-button"
-            aria-label="Start a new attempt"
-            title="Start a new attempt"
-            onClick={() => void restart()}
-          >
-            <RotateCcw size={15} />
-          </button>
-        </div>
+      <div className="practice-heading">
+        <Link href={`/modules/${session.moduleId}`}>
+          <ArrowLeft size={16} />
+          Module
+        </Link>
+        <h1>
+          {moduleCode && (
+            <>
+              {moduleCode} <span aria-hidden="true">/</span>{" "}
+            </>
+          )}
+          {session.title}
+        </h1>
+        <button
+          className="icon-button"
+          aria-label="Start a new attempt"
+          title="Start a new attempt"
+          onClick={() => void restart()}
+        >
+          <RotateCcw size={15} />
+        </button>
       </div>
       {session.hasNewRevision && (
         <div className="notice">
@@ -131,53 +153,20 @@ export function Player({ paperId }: { paperId: string }) {
           {error}
         </p>
       )}
-      <div className="player-grid">
-        <aside className="question-nav">
-          <strong>YOUR QUESTIONS</strong>
-          <div className="question-index">
-            {session.questions.map((item, i) => (
-              <button
-                key={item.id}
-                aria-label={`Go to question ${item.number}`}
-                className={`${item.attempt?.status === "succeeded" ? "done" : ""} ${item.excluded ? "excluded" : ""} ${i === position ? "current" : ""}`}
-                onClick={() =>
-                  document.dispatchEvent(
-                    new CustomEvent("practice:navigate", { detail: i }),
-                  )
-                }
-              >
-                {item.number}
-              </button>
-            ))}
-          </div>
-          <p className="nav-legend">
-            Green · Answered
-            <br />
-            Crossed out · Excluded
-            <br />
-            Your pace. Your progress.
-          </p>
-          <div className="progress-track" style={{ marginTop: 15 }}>
-            <div
-              style={{
-                width: `${session.progress.included ? (session.progress.assessed / session.progress.included) * 100 : 0}%`,
-              }}
-            />
-          </div>
-        </aside>
-        <div>
-          {q && (
-            <QuestionPanel
-              key={`${session.id}:${q.id}`}
-              question={q}
-              session={session}
-              position={position}
-              onNavigate={setPosition}
-              onRefresh={load}
-            />
-          )}
-        </div>
-      </div>
+      {q && (
+        <QuestionPanel
+          key={`${session.id}:${q.id}`}
+          question={q}
+          session={session}
+          position={position}
+          onNavigate={(n) => {
+            setPosition(n);
+            if (questionId)
+              window.history.replaceState(null, "", window.location.pathname);
+          }}
+          onRefresh={load}
+        />
+      )}
     </>
   );
 }
@@ -195,6 +184,7 @@ function QuestionPanel({
   onRefresh: () => Promise<SessionView | undefined>;
 }) {
   const router = useRouter();
+  const { refresh } = useLibrary();
   const empty: StudentResponse = q.kind.includes("select")
     ? { kind: "selection", optionIds: [] }
     : { kind: "written", text: "" };
@@ -204,7 +194,13 @@ function QuestionPanel({
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [saveStatus, setSaveStatus] = useState(""),
-    [reattempt, setReattempt] = useState(false);
+    [reattempt, setReattempt] = useState(
+      () =>
+        !!q.attempt &&
+        !!q.draft &&
+        JSON.stringify(q.draft) !== JSON.stringify(q.attempt.response),
+    ),
+    [justMarked, setJustMarked] = useState(false);
   const responseRef = useRef(response),
     version = useRef(q.draftVersion),
     dirty = useRef(false),
@@ -240,6 +236,7 @@ function QuestionPanel({
   const save = useCallback(
     async (extra: Record<string, unknown> = {}) => {
       if (timer.current) clearTimeout(timer.current);
+      timer.current = null;
       const captured = responseRef.current;
       const valid =
         captured.kind === "selection"
@@ -309,6 +306,7 @@ function QuestionPanel({
         });
         await onRefresh();
         onNavigate(n);
+        window.scrollTo(0, 0);
       } catch {
       } finally {
         if (mounted.current) setBusy(false);
@@ -317,12 +315,10 @@ function QuestionPanel({
     [save, onRefresh, onNavigate, session.questions.length],
   );
   useEffect(() => {
-    const handler = (e: Event) => {
-      void navigate((e as CustomEvent<number>).detail);
+    return () => {
+      if (dirty.current && timer.current) void save().catch(() => {});
     };
-    document.addEventListener("practice:navigate", handler);
-    return () => document.removeEventListener("practice:navigate", handler);
-  }, [navigate]);
+  }, [save]);
   async function submit() {
     setBusy(true);
     setError("");
@@ -334,7 +330,9 @@ function QuestionPanel({
         requestId: requestId.current,
       });
       setReattempt(false);
+      setJustMarked(true);
       await onRefresh();
+      void refresh();
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -365,189 +363,224 @@ function QuestionPanel({
       router.push(`/papers/${session.paperId}/summary?session=${session.id}`);
     } catch {}
   }
+  const key = shownAttempt?.feedback?.reference.correctOptionIds;
   return (
-    <>
-      <article className="question-card">
-        <div className="question-meta">
-          <strong>Question {q.number}</strong>
-          <span>
-            {q.marks !== null
-              ? `${q.marks} ${q.marks === 1 ? "mark" : "marks"}`
-              : ""}
-            {q.kind === "multi_select" ? " · Select all that apply" : ""}
-          </span>
-        </div>
-        {q.context.length > 0 && (
-          <div className="question-context">
-            <RichContent blocks={q.context} />
-          </div>
-        )}
-        <RichContent blocks={q.prompt} />
-        {q.excluded && (
-          <div className="notice">
-            This question is excluded from your progress score. Its original
-            content is still available here.
-          </div>
-        )}
-        {q.kind.includes("select") ? (
-          <div className="options" role="group" aria-label="Answer options">
-            {q.options.map((option) => (
-              <label className="option" key={option.id}>
-                <input
-                  type={q.kind === "multi_select" ? "checkbox" : "radio"}
-                  name={`question-${q.id}`}
-                  aria-label={`${option.id} ${option.content
-                    .filter((b) => b.kind === "markdown")
-                    .map((b) => b.text)
-                    .join(" ")}`}
-                  checked={
-                    response.kind === "selection" &&
-                    response.optionIds.includes(option.id)
-                  }
-                  disabled={!!shownAttempt || busy}
-                  onChange={() => {
-                    const selected =
-                      response.kind === "selection" ? response.optionIds : [];
-                    change({
-                      kind: "selection",
-                      optionIds:
-                        q.kind === "multi_select"
-                          ? selected.includes(option.id)
-                            ? selected.filter((id) => id !== option.id)
-                            : [...selected, option.id]
-                          : [option.id],
-                    });
-                  }}
-                />
-                <span className="option-letter" aria-hidden="true">
-                  {option.id}
-                </span>
-                <RichContent blocks={option.content} />
-              </label>
-            ))}
-          </div>
-        ) : q.kind === "written" ? (
-          <label>
-            Your answer
-            <textarea
-              value={response.kind === "written" ? response.text : ""}
-              disabled={!!shownAttempt || busy}
-              onChange={(e) =>
-                change({ kind: "written", text: e.target.value })
-              }
-              placeholder="Type your answer and working here…"
-              maxLength={30000}
-            />
-          </label>
-        ) : (
-          <div className="notice">
-            This question needs a drawn or unsupported response. You can skip it
-            without affecting your correctness.
-          </div>
-        )}
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
-        <div className="player-actions">
-          <div className="inline-actions">
-            {!shownAttempt && q.kind !== "unsupported" && (
-              <button
-                className="button primary"
-                disabled={busy || !hasResponse}
-                onClick={() => void submit()}
-              >
-                {busy ? "Saving…" : "Submit answer"}
-                <Send size={13} />
-              </button>
-            )}
-            {shownAttempt && (
-              <button
-                className="button small"
-                onClick={() => {
-                  setReattempt(true);
-                  requestId.current = crypto.randomUUID();
-                }}
-              >
-                <RotateCcw size={12} />
-                Try again
-              </button>
-            )}
-            <span className="autosave" role="status">
-              {saveStatus}
+    <div className="player-grid">
+      <AnswerSheet
+        response={response}
+        session={session}
+        position={position}
+        disabled={busy}
+        onSelect={navigate}
+        onSummary={summary}
+      />
+      <div className="exam">
+        <article className="question-card">
+          <div className="question-meta">
+            <strong>Question {q.number}</strong>
+            <span>
+              {q.kind === "multi_select"
+                ? "Select all that apply"
+                : q.kind === "written"
+                  ? "Written response"
+                  : q.kind === "single_select"
+                    ? "Single choice"
+                    : "Drawing"}
+              {q.marks !== null &&
+                ` · ${q.marks} ${q.marks === 1 ? "mark" : "marks"}`}{" "}
+              · {position + 1} / {session.questions.length}
             </span>
           </div>
-          <div className="inline-actions">
-            <button
-              className="button ghost small"
-              disabled={busy}
-              onClick={() => void skip(false)}
-            >
-              Skip for now
-            </button>
-            <button
-              className="button ghost small"
-              disabled={busy}
-              onClick={() => void skip(true)}
-            >
-              Skip: requires drawing
-            </button>
-          </div>
-        </div>
-        {q.source.length > 0 && (
-          <div className="source-previews">
-            {q.source.map((source, i) => (
-              <a
-                key={i}
-                className="source-link"
-                href={`/api/documents/${source.documentId}/source#page=${source.page}`}
-                target="_blank"
-                rel="noreferrer"
-              >
-                Original question · p. {source.page}
-                <ExternalLink size={10} />
-              </a>
-            ))}
-          </div>
-        )}
-      </article>
-      {shownAttempt && (
-        <FeedbackPanel attempt={shownAttempt} onRefresh={onRefresh} />
-      )}
-      <div className="question-footer">
-        <button
-          className="button"
-          disabled={busy || position === 0}
-          onClick={() => void navigate(position - 1)}
-        >
-          <ArrowLeft size={13} />
-          Previous
-        </button>
-        <div className="inline-actions">
-          {session.progress.state === "completed" ||
-          position === session.questions.length - 1 ? (
-            <button
-              className="button primary"
-              disabled={busy}
-              onClick={() => void summary()}
-            >
-              View summary
-              <ArrowRight size={13} />
-            </button>
-          ) : (
-            <button
-              className="button primary"
-              disabled={busy}
-              onClick={() => void navigate(position + 1)}
-            >
-              Next question
-              <ArrowRight size={13} />
-            </button>
+          {q.context.length > 0 && (
+            <div className="question-context">
+              <RichContent blocks={q.context} />
+            </div>
           )}
+          <RichContent blocks={q.prompt} />
+          {q.excluded && (
+            <div className="notice">
+              This question is excluded from your progress score. Its original
+              content is still available here.
+            </div>
+          )}
+          {q.kind.includes("select") ? (
+            <div
+              className={justMarked ? "options just-marked" : "options"}
+              role="group"
+              aria-label="Answer options"
+            >
+              {q.options.map((option) => (
+                <label className="option" key={option.id}>
+                  <input
+                    type={q.kind === "multi_select" ? "checkbox" : "radio"}
+                    name={`question-${q.id}`}
+                    aria-label={`${option.id} ${option.content
+                      .filter((b) => b.kind === "markdown")
+                      .map((b) => b.text)
+                      .join(" ")}`}
+                    checked={
+                      response.kind === "selection" &&
+                      response.optionIds.includes(option.id)
+                    }
+                    disabled={!!shownAttempt || busy}
+                    onChange={() => {
+                      const selected =
+                        response.kind === "selection" ? response.optionIds : [];
+                      change({
+                        kind: "selection",
+                        optionIds:
+                          q.kind === "multi_select"
+                            ? selected.includes(option.id)
+                              ? selected.filter((id) => id !== option.id)
+                              : [...selected, option.id]
+                            : [option.id],
+                      });
+                    }}
+                  />
+                  <span className="option-letter" aria-hidden="true">
+                    {option.id}
+                  </span>
+                  <RichContent blocks={option.content} />
+                  {key &&
+                    (key.includes(option.id) ||
+                      (shownAttempt?.response.kind === "selection" &&
+                        shownAttempt.response.optionIds.includes(
+                          option.id,
+                        ))) && <PenMark correct={key.includes(option.id)} />}
+                </label>
+              ))}
+            </div>
+          ) : q.kind === "written" ? (
+            <label>
+              Your answer
+              <textarea
+                value={response.kind === "written" ? response.text : ""}
+                disabled={!!shownAttempt || busy}
+                onChange={(e) =>
+                  change({ kind: "written", text: e.target.value })
+                }
+                placeholder="Type your answer and working here…"
+                maxLength={30000}
+              />
+            </label>
+          ) : (
+            <div className="notice">
+              This question needs a drawn or unsupported response. You can skip
+              it without affecting your correctness.
+            </div>
+          )}
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
+          <div className="player-actions">
+            <div className="inline-actions">
+              {!shownAttempt && q.kind !== "unsupported" && (
+                <button
+                  className="button primary"
+                  disabled={busy || !hasResponse}
+                  onClick={() => void submit()}
+                >
+                  {busy ? "Saving…" : "Submit answer"}
+                  <Send size={13} />
+                </button>
+              )}
+              {shownAttempt && (
+                <button
+                  className="button small"
+                  onClick={() => {
+                    setReattempt(true);
+                    requestId.current = crypto.randomUUID();
+                  }}
+                >
+                  <RotateCcw size={12} />
+                  Try again
+                </button>
+              )}
+              <span className="autosave" role="status">
+                {saveStatus}
+              </span>
+            </div>
+            <div className="inline-actions">
+              <button
+                className="button ghost small"
+                disabled={busy}
+                onClick={() => void skip(false)}
+              >
+                Skip for now
+              </button>
+              <button
+                className="button ghost small"
+                disabled={busy}
+                onClick={() => void skip(true)}
+              >
+                Skip: requires drawing
+              </button>
+            </div>
+          </div>
+          {q.source.length > 0 && (
+            <div className="source-previews">
+              {q.source.map((source, i) => (
+                <a
+                  key={i}
+                  className="source-link"
+                  href={`/api/documents/${source.documentId}/source#page=${source.page}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Original question · p. {source.page}
+                  <ExternalLink size={10} />
+                </a>
+              ))}
+            </div>
+          )}
+        </article>
+        {shownAttempt && (
+          <FeedbackPanel attempt={shownAttempt} onRefresh={onRefresh} />
+        )}
+        <div className="question-footer">
+          <button
+            className="button"
+            disabled={busy || position === 0}
+            onClick={() => void navigate(position - 1)}
+          >
+            <ArrowLeft size={13} />
+            Previous
+          </button>
+          <div className="inline-actions">
+            {session.progress.state === "completed" ||
+            position === session.questions.length - 1 ? (
+              <button
+                className={
+                  shownAttempt || q.kind === "unsupported"
+                    ? "button primary"
+                    : "button"
+                }
+                disabled={busy}
+                onClick={() => void summary()}
+              >
+                View summary
+                <ArrowRight size={13} />
+              </button>
+            ) : (
+              <button
+                className={
+                  shownAttempt || q.kind === "unsupported"
+                    ? "button primary"
+                    : "button"
+                }
+                disabled={busy}
+                onClick={() => void navigate(position + 1)}
+              >
+                Next question
+                <ArrowRight size={13} />
+              </button>
+            )}
+          </div>
         </div>
       </div>
-    </>
+    </div>
   );
 }
 function FeedbackPanel({
@@ -608,7 +641,7 @@ function FeedbackPanel({
   };
   return (
     <section className={`feedback ${f.verdict}`}>
-      <div className="feedback-title">
+      <div className="feedback-title" role="status">
         {f.verdict === "correct" ? (
           <CheckCircle2 size={21} />
         ) : (
@@ -850,7 +883,7 @@ export function Summary({
             ? "Paper completed"
             : s.progress.included === 0
               ? "No supported questions"
-              : "Every question is a step forward."}
+              : "Progress so far"}
         </h1>
         <p>
           {s.title} · {s.progress.submitted} of {s.progress.included} included
@@ -912,7 +945,10 @@ export function Summary({
                   ? "Provisional"
                   : "Official key"}
             </span>
-            <Link className="source-link" href={`/papers/${paperId}/practice`}>
+            <Link
+              className="source-link"
+              href={`/papers/${paperId}/practice?question=${encodeURIComponent(r.questionId)}`}
+            >
               Revisit
               <ArrowRight size={12} />
             </Link>

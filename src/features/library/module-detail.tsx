@@ -57,7 +57,7 @@ export function ModuleDetail({ moduleId }: { moduleId: string }) {
   return (
     <>
       <div className="breadcrumb">
-        <Link href="/">My modules</Link>
+        <Link href="/">Library</Link>
         <ChevronRight size={12} />
         <span>{module?.code || "Module"}</span>
       </div>
@@ -93,17 +93,17 @@ export function ModuleDetail({ moduleId }: { moduleId: string }) {
         <div className="stat">
           <span>In your library</span>
           <strong>{total}</strong>
-          <small>papers</small>
+          <small>{total === 1 ? "paper" : "papers"}</small>
         </div>
         <div className="stat">
           <span>In progress</span>
           <strong>{ongoing}</strong>
-          <small>papers</small>
+          <small>{ongoing === 1 ? "paper" : "papers"}</small>
         </div>
         <div className="stat">
           <span>Completed</span>
           <strong>{completed}</strong>
-          <small>papers</small>
+          <small>{completed === 1 ? "paper" : "papers"}</small>
         </div>
       </div>
       <div className="toolbar">
@@ -116,6 +116,7 @@ export function ModuleDetail({ moduleId }: { moduleId: string }) {
           ].map(([id, label]) => (
             <button
               key={id}
+              aria-pressed={filter === id}
               className={filter === id ? "selected" : ""}
               onClick={() => setFilter(id)}
             >
@@ -180,7 +181,7 @@ export function ModuleDetail({ moduleId }: { moduleId: string }) {
               <div className="progress-track">
                 <div
                   style={{
-                    width: `${p.progress.included ? Math.round((p.progress.assessed / p.progress.included) * 100) : 0}%`,
+                    transform: `scaleX(${p.progress.included ? p.progress.assessed / p.progress.included : 0})`,
                   }}
                 />
               </div>
@@ -229,11 +230,7 @@ export function ModuleDetail({ moduleId }: { moduleId: string }) {
         {papers && visible?.length === 0 && (
           <div className="empty-state">
             <Folder size={38} />
-            <h2>
-              {total
-                ? "No matching papers"
-                : "Your next practice session starts here."}
-            </h2>
+            <h2>{total ? "No matching papers" : "No papers yet"}</h2>
             <p>
               {total
                 ? "Try another filter or search."
@@ -252,10 +249,6 @@ export function ModuleDetail({ moduleId }: { moduleId: string }) {
         )}
         {!papers && !error && <p className="loading">Opening your library…</p>}
       </div>
-      <p className="notice">
-        Your paper stays in its original order. Answers appear after you submit,
-        with a full explanation before you move on.
-      </p>
       {jsonImport && (
         <JsonImportDialog
           moduleId={moduleId}

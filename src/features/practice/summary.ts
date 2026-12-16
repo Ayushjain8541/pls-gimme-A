@@ -5,6 +5,7 @@ export function getSummary(db: AppDb, sessionId: string) {
   const results = s.questions
     .filter((q) => !q.excluded && q.attempt?.feedback)
     .map((q) => ({
+      questionId: q.id,
       number: q.number,
       attemptId: q.attempt!.id,
       verdict: q.attempt!.feedback!.verdict,
