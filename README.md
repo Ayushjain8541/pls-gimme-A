@@ -1,70 +1,149 @@
-# Gimme A
+<div align="center">
 
-A personal past-paper practice app. Use your own ChatGPT to turn exam PDFs into JSON, import it into a module folder, then practise one question at a time with immediate explanations. App-hosted AI conversion, assessment and chat are optional. Attempts, drafts and progress stay on your computer.
+# GimmeA
+
+**Practise past papers one question at a time. Come back to the ones you missed.**
+
+[Run locally](#run-locally) · [Try the sample paper](#try-the-sample-paper) · [Import your own](#import-your-own-paper) · [Optional AI](#optional-ai) · [Development](#development)
+
+</div>
+
+![GimmeA library with four module folders and a clipped Computer Organisation paper ready to resume at question 03](docs/images/library.png)
+
+Each module gets a folder. The paper on top opens at your last question, even if you stopped halfway through a written answer. GimmeA saves your papers, drafts and attempts on your computer. **No API key is needed to practise.**
+
+## Inside a paper
+
+The answer sheet shows where you stand. Here, **01** is correct, **02** needs another look and **03** has a saved draft. GimmeA keeps the reference answer and worked explanation hidden until you submit.
+
+![Question 03 of Memory and Representation with a saved choice, a green tick for 01 and a red cross for 02](docs/images/practice.png)
+
+### A second shot at question 02
+
+Open the **Mistake book** to find incorrect and partly correct answers across modules. Select a question, read the explanation and choose **Try again**. A correct answer clears the entry while preserving your earlier attempt.
+
+<p align="center">
+  <a href="docs/images/module.png"><img src="docs/images/module.png" width="32%" alt="Module folder with one paper in progress and two ready to start"></a>
+  <a href="docs/images/mistake-book.png"><img src="docs/images/mistake-book.png" width="32%" alt="Mistake book linking to question 02 in Memory and Representation"></a>
+  <a href="docs/images/feedback.png"><img src="docs/images/feedback.png" width="32%" alt="Question 02 marked incorrect, with the selected answer, correct answer and worked calculation"></a>
+</p>
+
+> [!TIP]
+> Press <kbd>⌘</kbd> + <kbd>K</kbd> or <kbd>Ctrl</kbd> + <kbd>K</kbd> to find a paper by module code, title or year. On smaller screens, tap **Answer sheet** to jump between questions.
 
 ## Run locally
 
-Requirements: Node.js 26 and npm. Python 3.11+ is needed only when reading source PDFs. An Anthropic API key is optional and used only for app-hosted AI features.
+You need **Node.js 26** and **npm**. The sample works without Python or an AI account.
 
 ```sh
+git clone --branch main https://github.com/Ayushjain8541/pls-gimme-A.git
+cd pls-gimme-A
 npm ci
+npm run build
+npm start
+```
+
+Open [GimmeA at 127.0.0.1:3000](http://127.0.0.1:3000). The app creates its SQLite database on first use.
+
+## Try the sample paper
+
+[**Memory & Representation**](docs/sample-paper.json) is the six-question paper shown above. It includes single-choice, multiple-select and written questions. Its generated answer key is labelled **unverified**.
+
+1. Choose **New module**. Enter `CS2100` and `Computer Organisation`, then choose **Create module**.
+2. Open the folder and choose **Import JSON**. Select the [sample file](docs/sample-paper.json) from your checkout, or paste its raw contents.
+3. Choose **Validate JSON** → **Import paper** → **Start practice**.
+4. To recreate the progress shown above, submit **B** for both **01** and **02**. Move to **03**, select **C** and wait for **Saved**. Return to **Library** to see your resume sheet.
+5. Open **Mistake book** → **Question 02** → **Try again**. Use the explanation to correct your answer and watch the entry disappear.
+
+## Import your own paper
+
+| What you have | Where to start | What you need |
+| --- | --- | --- |
+| A prepared JSON paper | **Import JSON** → **Validate JSON** | Matching PDFs only if it uses page images |
+| An exam PDF and access to an AI chat | **Import JSON** → **Copy conversion prompt** | Your own chat and the original paper, plus the answer key if available |
+| A batch of PDFs to convert in GimmeA | **Upload papers** | [PDF support](#pdf-support), an [Anthropic API key and worker](#optional-ai) |
+
+For the chat workflow, send the copied prompt and original PDFs to your chat. Import the returned `paper.json` or paste the complete JSON. Keep any `conversion-report.txt` separate. Check question wording, subparts, equations, diagrams and answer mappings against the originals.
+
+If validation fails, choose **Copy repair prompt** and send it with the previous JSON to the same chat. You can correct and revalidate the file in place. A rejected import creates no paper. Importing identical content with the same sources in the same module returns the existing paper.
+
+<details>
+<summary><strong>How marking, skips and retries work</strong></summary>
+
+- **Multiple choice** is marked locally against the supplied key. Feedback includes an explanation for each choice you selected.
+- **Written responses** in JSON papers reveal a worked answer for self-review. Self-review awards no marks. **Assess with AI (optional)** requests a provisional grade.
+- **Skip for now** leaves the question incomplete. Drawing and unsupported items are excluded from scoring.
+- **Try again** retries one question. **Start a new attempt** starts a fresh sitting and keeps the previous one. The mistake book uses the latest answer to each included question in the most recent sitting.
+
+</details>
+
+<details>
+<summary><strong>JSON format, answer sources and diagrams</strong></summary>
+
+The import dialog offers **Example JSON** and **JSON schema**. The [format and conversion prompt](src/features/json-import/contract.ts) define all four question types. Use `formatVersion: 1` and preserve each independently answerable part, such as `19(a)(ii)`, with its full shared setup and original options.
+
+Use `official` for a supplied course key and `external_ai` for generated solutions. Validation checks structure and source references. It cannot establish that a solution is correct or detect a diagram omitted from otherwise valid text.
+
+A page block points to a **whole physical PDF page**, counting from 1. It contains no image data.
+
+```json
+{ "kind": "page", "document": "question", "page": 3, "alt": "Cache layout diagram" }
+```
+
+Attach the corresponding PDF under **Source PDFs** before validation. Check that question pages reveal no solutions. Answer-key pages are restricted to answers and explanations. Plain `questionPages` and `answerPages` citations can link to attached sources but do not display images. Without the required visual, mark a diagram-dependent item as `unsupported`.
+
+</details>
+
+### PDF support
+
+For page images, source transcripts or PDF conversion, install **Python 3.11+** and the PDF dependencies. Substitute your Python executable if needed.
+
+```sh
 python3.13 -m venv .venv
-.venv/bin/pip install -r scripts/pdf/requirements.txt
-cp .env.example .env.local
+.venv/bin/python -m pip install -r scripts/pdf/requirements.txt
 ```
 
-Use your available Python 3.11+ executable in place of `python3.13` if needed; Python setup can be skipped for text-only JSON imports. To enable optional AI features, set `ANTHROPIC_API_KEY` in `.env.local`. All AI tasks default to `claude-haiku-5-5`; model IDs are optional overrides. Set `ANTHROPIC_MODEL_INGEST`, `ANTHROPIC_MODEL_FEEDBACK`, or `ANTHROPIC_MODEL_CHAT` to choose another Claude model. All three roles need image inputs and structured outputs for figure-based questions. These are API credentials; a Claude chat subscription does not configure them automatically.
+To extract text locally before conversion, select the PDFs under **Source PDFs** and choose **Download question Markdown** or **Download answer Markdown**. Give the page-marked transcripts to your chat alongside the originals. Check scanned pages, reading order and mathematical symbols against the PDFs.
 
-Start the web app:
+## Optional AI
 
-```sh
-npm run dev
-```
+GimmeA can use the Claude API for PDF conversion, written assessment and follow-up questions. A Claude chat subscription does not include API credentials.
 
-For optional AI conversion, assessment or follow-up chat, start the worker in a separate terminal:
+1. If you do not already have `.env.local`, copy [`.env.example`](.env.example) to `.env.local`. Set `ANTHROPIC_API_KEY` there.
+2. Restart the web app. In another terminal, run `npm run worker` from the repository root. Restart both processes after changing the environment.
+3. For batch conversion, choose **Upload papers**, add the papers and solutions, review their pairings and confirm preparation. Use **Add solutions** later if a key is missing. You can supply a file or paste solutions and specify their origin.
 
-```sh
-npm run worker
-```
+<details>
+<summary><strong>Model settings</strong></summary>
 
-Open [the app](http://127.0.0.1:3000). The database is created automatically. Restart both processes after changing `.env.local`. JSON import, MCQ grading and written self-review work without AI configuration or a worker. Optional AI operations need the configured key and worker.
+The default model is `claude-haiku-5-5`. Override `ANTHROPIC_MODEL_INGEST`, `ANTHROPIC_MODEL_FEEDBACK` or `ANTHROPIC_MODEL_CHAT` separately. Figure-based questions require models that support image inputs and structured outputs.
 
-For a production-mode local run, use `npm run build` and `npm start`, alongside `npm run worker`. Keep the app bound to loopback. This version is for one local user; network exposure requires authentication and a separate deployment design.
+</details>
 
-## Workflow
+## Storage and privacy
 
-1. Create a module such as CS2100 and open its folder.
-2. Choose **Import JSON**, then **Copy conversion prompt**. A downloadable prompt, example JSON and JSON Schema are also available there.
-3. Paste the prompt into your own ChatGPT (or another AI chat), attach the question PDF and answer key, and save its complete `.json` response. When no key is provided, generated solutions must use `external_ai` provenance.
-4. Select that JSON file or paste it into the app. The default conversion prompt preserves original diagrams through PDF page-image blocks. For those images, choose the same **Question PDF (optional)** and/or **Answer key PDF (optional)** under **Source PDFs**, before clicking **Validate JSON**. These fields are optional for text-only JSON, but required for matching image blocks. Ordinary page-number citations are informational and do not display an image. PDFs are read locally; this does not run AI conversion.
-5. Choose **Validate JSON**. Errors have precise field paths and a **Copy repair prompt** action. Send that prompt with your previous JSON to your chat, then select its corrected file. Rejected files do not create a paper.
-6. After validation, choose **Import paper**. It is ready immediately, without provider calls or background AI preparation. Reimporting the same content and source selections in the same module returns the existing paper.
-7. Practise: MCQs grade locally against the supplied key; written responses immediately reveal the reference and worked explanation for self-review. **Assess with AI (optional)** explicitly requests a provisional written grade. Follow-up chat is another optional AI action. Answers remain hidden until submission.
-8. Return later to resume. Module folders track progress and completion.
+> [!IMPORTANT]
+> GimmeA is a single-user app. Keep it bound to the loopback address. It has no authentication for public access.
 
-The copied prompt is self-contained: it explains the practice interface, every field, leaf numbering, answer provenance, source-page handling and failure rules. With file-creation tools, the external chat returns `paper.json` plus a separate `conversion-report.txt` listing coverage, unsupported items and uncertainties. Import only the JSON file. Without file tools it returns complete raw JSON, or a clear blocked-conversion report when faithful completion is impossible. Diagnostics are never inserted as unknown JSON fields. The downloadable example demonstrates all four question kinds and is checked against the actual importer.
+By default, uploaded files and the SQLite database live in `.data/`, outside version control. Stop the app and worker before backing up the entire directory. If you customised `DATA_DIR` or `DATABASE_PATH`, include both locations.
 
-For a source-text handoff before you have JSON, select your PDFs in **Source PDFs**, then choose **Download question Markdown** and/or **Download answer Markdown**. Attach these page-marked transcripts, the original PDFs and the conversion prompt to your external chat. Downloads use local embedded-text extraction with no AI calls. Pages without embedded text are explicitly flagged; scanned text, diagrams, reading order and mathematical glyphs still need checking against the PDF. This is a copying aid, not automatic exam-to-JSON conversion.
+JSON validation, local marking, self-review and Markdown extraction run on your computer. App-hosted AI operations send the relevant content and responses to Anthropic and can incur API charges. Files you share with a separate chat follow that provider’s privacy terms.
 
-The prompt requires verbatim question wording, complete parent setups and unchanged options; generated explanations belong in explanation fields. It forbids shortening even when the meaning seems equivalent and requests a second transcription audit. External models can still make mistakes. Already shortened JSON must be corrected from the original sources and imported again; changing the prompt does not restore missing words in existing papers.
+| Input | Limit |
+| --- | --- |
+| JSON paper | 4 MiB and 500 questions |
+| Question or solution PDF | 25 MiB and 100 pages per file |
+| Text or Markdown solution | 1 MiB per file |
+| Batch upload | 40 files total |
 
-JSON files use `formatVersion: 1`, exact leaf numbers such as `19(a)` and `2(a)(ii)`, prepared explanations and explicit answer provenance. Original visuals use portable page blocks such as `{"kind":"page","document":"question","page":3,"alt":"Original diagram"}` rather than application IDs, remote images or generated descriptions. These display a whole source page, not an automatic crop; pages exposed before submission must be free of answers. PDF page 1 is the first physical page, regardless of printed numbering. Plain `questionPages`/`answerPages` citations do not require source files; they create links only when the matching PDF is attached. Actual image blocks contain a PDF location, not embedded image data, and cannot display without their source PDF. Question-facing content cannot reference answer-key pages. Explicit JSON-only conversion remains possible, but diagram-dependent leaves must remain unsupported without images. Validation checks structure, mapping and source availability; it cannot detect a missing original diagram from valid prose alone or independently establish answer correctness.
+## Development
 
-Drawing/unsupported questions are excluded from grading. Ordinary skips stay incomplete. AI-generated reference answers remain visibly unverified. Self-review does not claim a grade or award marks. Published revisions and previous attempts remain preserved. To replace a previously imported paper, import a corrected file as a new paper; rejected imports can be corrected and retried in the same dialog.
+GimmeA uses Next.js, React, TypeScript, Base UI and SQLite. Run `npm run dev` for live editing. Stop the development server before running the browser suite.
 
-### Optional AI PDF conversion
+<details>
+<summary><strong>Run the checks</strong></summary>
 
-Choose **Upload papers** instead of Import JSON to use the existing app-hosted AI flow. Select question PDFs and supplied solution files, review pairings and solution provenance, then confirm background preparation. This path requires an API key and worker. Ready papers support the existing immediate MCQ and provisional AI written feedback. Conversion issues remain visible for repair rather than silently inventing source material.
-
-### Missing solutions
-
-For the optional AI PDF flow, upload the question paper first. Select **Add solutions** later to upload a PDF, plain text, Markdown, or pasted solutions. The dialog provides a prompt you can copy into another AI chat with your paper. Generated solutions are explicitly labeled; this app does not generate replacement reference solutions internally.
-
-### Files and privacy
-
-JSON imports: up to 4 MiB and 500 questions per file. Question PDFs: up to 25 MiB and 100 pages. Solution PDFs have the same limits; text/Markdown solutions are limited to 1 MiB. Select up to 40 files in a batch. Files and SQLite data live in `.data/` and are not committed. No uploaded code or AI-generated HTML is executed. JSON validation, import and reference practice do not send content to a provider. Original content and responses needed for an explicitly selected AI operation are sent to the Anthropic Claude API. The external chat you use for conversion has its own privacy terms. Back up the entire data directory while the app and worker are stopped to preserve files and database together.
-
-## Verification
+Install the [PDF dependencies](#pdf-support) first. The browser tests run the app and a worker against `.data/e2e/` with a simulated AI provider. They use no API credits.
 
 ```sh
 npm run lint
@@ -75,14 +154,12 @@ npm run test:e2e
 npm run build
 ```
 
-Unit/integration tests use isolated temporary SQLite databases and synthetic PDFs. Browser tests run the actual web app and worker against a separate `.data/e2e/` directory, replacing only the external AI provider with a fixture adapter. They do not use API credits. The fixture adapter exists only in `tests/`, and cannot be selected through the application API.
-
-For an explicit live check with your own real files and configured API account:
+For a live conversion check with your own PDFs and API credentials, follow the [real-paper checklist](docs/verification/real-paper-checklist.md). This command uses the configured provider and can incur charges.
 
 ```sh
 npm run verify:paper -- --question /absolute/path/paper.pdf --solution /absolute/path/solutions.pdf --origin official --module CS2100
 ```
 
-See [the real-paper checklist](docs/verification/real-paper-checklist.md). Passing synthetic tests does not establish extraction or grading quality on your actual course papers.
+</details>
 
-Design and implementation plan are under `docs/superpowers/`.
+[Implementation notes](docs/implementation-notes.md) · [Design specs](docs/superpowers/specs/) · [Implementation plans](docs/superpowers/plans/)

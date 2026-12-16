@@ -1,0 +1,479 @@
+{
+  "formatVersion": 1,
+  "title": "Memory & Representation",
+  "questions": [
+    {
+      "number": "01",
+      "kind": "single_select",
+      "marks": 1,
+      "prompt": [
+        {
+          "kind": "markdown",
+          "text": "What is the largest unsigned integer you can store in one 8-bit byte?"
+        }
+      ],
+      "options": [
+        {
+          "id": "A",
+          "content": [
+            {
+              "kind": "markdown",
+              "text": "127"
+            }
+          ],
+          "explanation": [
+            {
+              "kind": "markdown",
+              "text": "127 is the largest signed 8-bit two’s complement integer."
+            }
+          ]
+        },
+        {
+          "id": "B",
+          "content": [
+            {
+              "kind": "markdown",
+              "text": "255"
+            }
+          ],
+          "explanation": [
+            {
+              "kind": "markdown",
+              "text": "All eight bits can contribute to the magnitude."
+            }
+          ]
+        },
+        {
+          "id": "C",
+          "content": [
+            {
+              "kind": "markdown",
+              "text": "256"
+            }
+          ],
+          "explanation": [
+            {
+              "kind": "markdown",
+              "text": "256 counts all the possible patterns, including zero."
+            }
+          ]
+        },
+        {
+          "id": "D",
+          "content": [
+            {
+              "kind": "markdown",
+              "text": "512"
+            }
+          ],
+          "explanation": [
+            {
+              "kind": "markdown",
+              "text": "You need ten bits to store 512 as an unsigned integer."
+            }
+          ]
+        }
+      ],
+      "answer": {
+        "origin": "external_ai",
+        "content": [
+          {
+            "kind": "markdown",
+            "text": "B. 255"
+          }
+        ],
+        "correctOptionIds": ["B"]
+      },
+      "explanation": [
+        {
+          "kind": "markdown",
+          "text": "Eight bits give $2^8 = 256$ patterns. Starting at zero puts the last value at $256 - 1 = 255$."
+        }
+      ]
+    },
+    {
+      "number": "02",
+      "kind": "single_select",
+      "marks": 1,
+      "prompt": [
+        {
+          "kind": "markdown",
+          "text": "How many bits are in a 4-byte word?"
+        }
+      ],
+      "options": [
+        {
+          "id": "A",
+          "content": [
+            {
+              "kind": "markdown",
+              "text": "4 bits"
+            }
+          ],
+          "explanation": [
+            {
+              "kind": "markdown",
+              "text": "Four is the number of bytes in the word."
+            }
+          ]
+        },
+        {
+          "id": "B",
+          "content": [
+            {
+              "kind": "markdown",
+              "text": "8 bits"
+            }
+          ],
+          "explanation": [
+            {
+              "kind": "markdown",
+              "text": "Eight bits make just one byte."
+            }
+          ]
+        },
+        {
+          "id": "C",
+          "content": [
+            {
+              "kind": "markdown",
+              "text": "32 bits"
+            }
+          ],
+          "explanation": [
+            {
+              "kind": "markdown",
+              "text": "Each of the four bytes contributes eight bits."
+            }
+          ]
+        },
+        {
+          "id": "D",
+          "content": [
+            {
+              "kind": "markdown",
+              "text": "64 bits"
+            }
+          ],
+          "explanation": [
+            {
+              "kind": "markdown",
+              "text": "A 64-bit word would occupy eight bytes."
+            }
+          ]
+        }
+      ],
+      "answer": {
+        "origin": "external_ai",
+        "content": [
+          {
+            "kind": "markdown",
+            "text": "C. 32 bits"
+          }
+        ],
+        "correctOptionIds": ["C"]
+      },
+      "explanation": [
+        {
+          "kind": "markdown",
+          "text": "Multiply the number of bytes by eight. A 4-byte word holds $4 \\times 8 = 32$ bits."
+        }
+      ]
+    },
+    {
+      "number": "03",
+      "kind": "single_select",
+      "marks": 1,
+      "prompt": [
+        {
+          "kind": "markdown",
+          "text": "How many address bits do you need to address every byte in 4 GiB of memory?"
+        }
+      ],
+      "options": [
+        {
+          "id": "A",
+          "content": [
+            {
+              "kind": "markdown",
+              "text": "16 bits"
+            }
+          ],
+          "explanation": [
+            {
+              "kind": "markdown",
+              "text": "A 16-bit address reaches only 65,536 distinct bytes."
+            }
+          ]
+        },
+        {
+          "id": "B",
+          "content": [
+            {
+              "kind": "markdown",
+              "text": "24 bits"
+            }
+          ],
+          "explanation": [
+            {
+              "kind": "markdown",
+              "text": "A 24-bit address covers 16 MiB."
+            }
+          ]
+        },
+        {
+          "id": "C",
+          "content": [
+            {
+              "kind": "markdown",
+              "text": "32 bits"
+            }
+          ],
+          "explanation": [
+            {
+              "kind": "markdown",
+              "text": "A 32-bit address gives each byte a unique address."
+            }
+          ]
+        },
+        {
+          "id": "D",
+          "content": [
+            {
+              "kind": "markdown",
+              "text": "64 bits"
+            }
+          ],
+          "explanation": [
+            {
+              "kind": "markdown",
+              "text": "64 bits are sufficient, but twice the minimum needed."
+            }
+          ]
+        }
+      ],
+      "answer": {
+        "origin": "external_ai",
+        "content": [
+          {
+            "kind": "markdown",
+            "text": "C. 32 bits"
+          }
+        ],
+        "correctOptionIds": ["C"]
+      },
+      "explanation": [
+        {
+          "kind": "markdown",
+          "text": "Each GiB contains $2^{30}$ bytes. Four GiB contain $4 \\times 2^{30} = 2^{32}$ bytes. With one address per byte, the minimum width is 32 bits."
+        }
+      ]
+    },
+    {
+      "number": "04",
+      "kind": "multi_select",
+      "marks": 2,
+      "prompt": [
+        {
+          "kind": "markdown",
+          "text": "Which quantities are equal to 1 KiB?"
+        }
+      ],
+      "options": [
+        {
+          "id": "A",
+          "content": [
+            {
+              "kind": "markdown",
+              "text": "1,000 bytes"
+            }
+          ],
+          "explanation": [
+            {
+              "kind": "markdown",
+              "text": "1,000 bytes is one decimal kilobyte."
+            }
+          ]
+        },
+        {
+          "id": "B",
+          "content": [
+            {
+              "kind": "markdown",
+              "text": "1,024 bytes"
+            }
+          ],
+          "explanation": [
+            {
+              "kind": "markdown",
+              "text": "The binary prefix kibi means a factor of 1,024."
+            }
+          ]
+        },
+        {
+          "id": "C",
+          "content": [
+            {
+              "kind": "markdown",
+              "text": "8,192 bits"
+            }
+          ],
+          "explanation": [
+            {
+              "kind": "markdown",
+              "text": "Dividing 8,192 bits by eight gives 1,024 bytes."
+            }
+          ]
+        },
+        {
+          "id": "D",
+          "content": [
+            {
+              "kind": "markdown",
+              "text": "1,024 bits"
+            }
+          ],
+          "explanation": [
+            {
+              "kind": "markdown",
+              "text": "This is only 128 bytes."
+            }
+          ]
+        }
+      ],
+      "answer": {
+        "origin": "external_ai",
+        "content": [
+          {
+            "kind": "markdown",
+            "text": "B. 1,024 bytes, C. 8,192 bits"
+          }
+        ],
+        "correctOptionIds": ["B", "C"]
+      },
+      "explanation": [
+        {
+          "kind": "markdown",
+          "text": "One kibibyte contains $2^{10}$ bytes. Multiply by eight to get the corresponding number of bits."
+        }
+      ]
+    },
+    {
+      "number": "05",
+      "kind": "written",
+      "marks": 2,
+      "prompt": [
+        {
+          "kind": "markdown",
+          "text": "A byte-addressable machine uses 16-bit addresses. Why is the last address 65,535 if it can store 65,536 bytes?"
+        }
+      ],
+      "options": [],
+      "answer": {
+        "origin": "external_ai",
+        "content": [
+          {
+            "kind": "markdown",
+            "text": "Addresses start at zero. The last address is one less than the number of bytes."
+          }
+        ],
+        "correctOptionIds": null
+      },
+      "explanation": [
+        {
+          "kind": "markdown",
+          "text": "There are $2^{16}$ possible bit patterns. Address zero names the first byte, so address $2^{16}-1$ names the last."
+        }
+      ]
+    },
+    {
+      "number": "06",
+      "kind": "single_select",
+      "marks": 1,
+      "prompt": [
+        {
+          "kind": "markdown",
+          "text": "A 64-byte cache line starts at byte address 128. Which address belongs to the next line?"
+        }
+      ],
+      "options": [
+        {
+          "id": "A",
+          "content": [
+            {
+              "kind": "markdown",
+              "text": "129"
+            }
+          ],
+          "explanation": [
+            {
+              "kind": "markdown",
+              "text": "129 is the second byte of the current line."
+            }
+          ]
+        },
+        {
+          "id": "B",
+          "content": [
+            {
+              "kind": "markdown",
+              "text": "160"
+            }
+          ],
+          "explanation": [
+            {
+              "kind": "markdown",
+              "text": "160 is halfway through the current line."
+            }
+          ]
+        },
+        {
+          "id": "C",
+          "content": [
+            {
+              "kind": "markdown",
+              "text": "191"
+            }
+          ],
+          "explanation": [
+            {
+              "kind": "markdown",
+              "text": "191 is the last byte of the current line."
+            }
+          ]
+        },
+        {
+          "id": "D",
+          "content": [
+            {
+              "kind": "markdown",
+              "text": "192"
+            }
+          ],
+          "explanation": [
+            {
+              "kind": "markdown",
+              "text": "192 immediately follows the last byte of this line."
+            }
+          ]
+        }
+      ],
+      "answer": {
+        "origin": "external_ai",
+        "content": [
+          {
+            "kind": "markdown",
+            "text": "D. 192"
+          }
+        ],
+        "correctOptionIds": ["D"]
+      },
+      "explanation": [
+        {
+          "kind": "markdown",
+          "text": "The line contains addresses 128 through $128 + 64 - 1 = 191$. The next line starts at 192."
+        }
+      ]
+    }
+  ]
+}
