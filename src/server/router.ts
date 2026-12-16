@@ -36,6 +36,7 @@ import {
   startSession,
   getSession,
   saveItem,
+  setFold,
   submitAttempt,
   getAttempt,
   requestAiAssessment,
@@ -108,6 +109,16 @@ export async function handleRequest(
       const moduleId = p[1];
       if (p.length === 2 && method === "GET")
         return json(getModule(db, moduleId));
+      if (p[2] === "colour" && method === "PUT") {
+        getModule(db, moduleId);
+        const { colour } = z
+          .strictObject({ colour: z.number().int().min(0).max(4) })
+          .parse(await body());
+        db.prepare(
+          "INSERT INTO folderColours VALUES(?,?) ON CONFLICT(moduleId) DO UPDATE SET colour=excluded.colour",
+        ).run(moduleId, colour);
+        return json({ colour });
+      }
       if (p[2] === "source-markdown" && method === "POST") {
         const input = z
           .strictObject({ documentId: z.string().min(1).max(100) })
@@ -278,6 +289,8 @@ export async function handleRequest(
       if (p.length === 2 && method === "GET") return json(getSession(db, id));
       if (p[2] === "summary" && method === "GET")
         return json(getSummary(db, id));
+      if (p[2] === "folds" && p.length === 4 && method === "PUT")
+        return json(setFold(db, id, decodeURIComponent(p[3]), await body()));
       if (p[2] === "items" && method === "PUT")
         return json(saveItem(db, id, p[3], await body()));
       if (p[2] === "attempts" && method === "POST")

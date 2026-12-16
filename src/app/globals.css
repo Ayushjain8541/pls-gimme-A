@@ -5,7 +5,7 @@
   --amber: #f5b95f;
   --surface: #fffdf6;
   --mono: 12px var(--plex), monospace;
-  --t: 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --t: var(--folio-duration) var(--folio-ease);
   --blue: #284f95;
 }
 * {
@@ -708,52 +708,6 @@ input[type="checkbox"] {
 .chat-compose button {
   margin-bottom: 15px;
 }
-.summary-panel {
-  overflow-wrap: anywhere;
-  text-align: center;
-  padding: 48px 28px;
-  background: #f7f4eb;
-  border: 1px solid #dee7d2;
-  border-radius: 12px;
-}
-.summary-panel > svg {
-  color: var(--green);
-  margin-bottom: 17px;
-}
-.summary-panel h1 {
-  font-size: 30px;
-  color: var(--green);
-}
-.summary-panel p {
-  font-size: 12px;
-  color: var(--muted);
-  margin: 12px 0 22px;
-}
-.summary-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 15px;
-  margin: 25px 0;
-}
-.summary-item {
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--paper);
-  padding: 20px;
-  text-align: center;
-}
-.summary-item strong {
-  display: block;
-  font-size: 25px;
-  color: var(--green);
-  font-family: var(--sans), sans-serif;
-}
-.summary-item span {
-  display: block;
-  font-size: 13px;
-  color: var(--muted);
-  margin-top: 6px;
-}
 .review-item {
   border: 1px solid var(--line);
   border-radius: 9px;
@@ -861,15 +815,6 @@ input[type="checkbox"] {
   }
   .pair-row {
     gap: 9px;
-  }
-  .summary-grid {
-    gap: 8px;
-  }
-  .summary-item {
-    padding: 14px 8px;
-  }
-  .summary-panel h1 {
-    font-size: 27px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

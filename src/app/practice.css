@@ -277,7 +277,7 @@
   margin-left: auto;
   width: 34px;
 }
-.just-marked .option .pen path {
+.ink-reveal {
   stroke-dasharray: 1;
   animation: mark var(--t);
 }

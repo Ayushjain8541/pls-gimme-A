@@ -1,31 +1,11 @@
 "use client";
 import { Drawer } from "@base-ui/react/drawer";
-import { ArrowUpRight, Check, Flag, List, X } from "lucide-react";
+import { ArrowUpRight, Check, Flag, List, StickyNote, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { getSession } from "./service";
 
-export function PenMark({ correct }: { correct: boolean }) {
-  return (
-    <svg
-      aria-hidden="true"
-      className={correct ? "pen correct" : "pen incorrect"}
-      viewBox="0 0 44 39"
-    >
-      <path
-        pathLength="1"
-        d={
-          correct
-            ? "M4 22 Q9 24 14 33 Q26 12 41 4"
-            : "M8 6 Q21 18 36 34 M36 4 Q13 24 5 34"
-        }
-        stroke="currentColor"
-        strokeWidth="3.2"
-        fill="none"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
+import { PenMark } from "./ink";
+import { useLibrary } from "@/components/AppShell";
 
 type Props = {
   session: ReturnType<typeof getSession>;
@@ -34,6 +14,7 @@ type Props = {
   response: import("@/domain/practice").StudentResponse;
   onSelect: (position: number) => void;
   onSummary: () => void;
+  onFolds?: () => void;
 };
 function Sheet({
   session,
@@ -42,7 +23,10 @@ function Sheet({
   response,
   onSelect,
   onSummary,
+  onFolds,
 }: Props) {
+  const { show } = useLibrary();
+  const folded = session.questions.filter((q) => q.folded).length;
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const element = list.current,
@@ -84,7 +68,8 @@ function Sheet({
               key={q.id}
               disabled={disabled}
               aria-label={`Go to question ${q.number}`}
-              title={status}
+              title={status + (q.folded ? " · Folded" : "")}
+              data-folded={q.folded || undefined}
               aria-current={i === position ? "step" : undefined}
               onClick={() => onSelect(i)}
             >
@@ -107,7 +92,10 @@ function Sheet({
                 {q.excluded ? null : f?.assessmentMode === "self_review" ? (
                   <Check />
                 ) : f?.verdict === "incorrect" || f?.verdict === "correct" ? (
-                  <PenMark correct={f.verdict === "correct"} />
+                  <PenMark
+                    seed={q.attempt!.id}
+                    correct={f.verdict === "correct"}
+                  />
                 ) : q.attempt ? (
                   <small>
                     {f?.verdict === "partly_correct"
@@ -124,6 +112,18 @@ function Sheet({
           );
         })}
       </div>
+      {folded > 0 && (
+        <button
+          className="shelf-folds"
+          onClick={() => {
+            onFolds?.();
+            show("folds");
+          }}
+        >
+          <StickyNote size={16} />
+          {folded} folded {folded === 1 ? "corner" : "corners"}
+        </button>
+      )}
       <button className="sheet-summary" onClick={onSummary} disabled={disabled}>
         Paper summary <ArrowUpRight size={16} />
       </button>
@@ -157,6 +157,7 @@ export function AnswerSheet(props: Props) {
                 <Drawer.Title>Answer sheet</Drawer.Title>
                 <Sheet
                   {...props}
+                  onFolds={() => setOpen(false)}
                   onSelect={(i) => {
                     setOpen(false);
                     props.onSelect(i);

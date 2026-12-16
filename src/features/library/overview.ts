@@ -5,17 +5,39 @@ import { getRevision } from "../review/repository";
 import { computeProgress } from "../../domain/practice";
 
 export function libraryIndex(db: AppDb) {
-  const modules = listModules(db);
+  const colours = new Map(
+    all<{ moduleId: string; colour: number }>(
+      db,
+      "SELECT * FROM folderColours",
+    ).map((row) => [row.moduleId, row.colour]),
+  );
+  const modules = listModules(db).map((m, i) => ({
+    ...m,
+    colour: colours.get(m.id) ?? i % 5,
+  }));
   const papers = all<{
     id: string;
     moduleId: string;
     title: string;
     code: string;
     state: string;
+    complete: number;
+    sessionId: string | null;
   }>(
     db,
-    `SELECT p.id, p.moduleId, p.title, m.code, p.state
+    `WITH totals AS (
+       SELECT i.sessionId, COUNT(*) AS included,
+         SUM(CASE WHEN a.status='succeeded' OR json_extract(a.feedbackJson,'$.assessmentMode')='self_review' THEN 1 ELSE 0 END) AS assessed
+       FROM sessionItems i JOIN sessions s ON s.id=i.sessionId
+       LEFT JOIN attempts a ON a.rowid=(SELECT MAX(rowid) FROM attempts WHERE sessionId=i.sessionId AND questionId=i.questionId)
+       WHERE i.excluded=0 AND s.rowid IN (SELECT MAX(rowid) FROM sessions GROUP BY paperId)
+       GROUP BY i.sessionId
+     )
+     SELECT p.id, p.moduleId, p.title, m.code, p.state, s.id AS sessionId,
+       COALESCE(t.included=t.assessed,0) AS complete
      FROM papers p JOIN modules m ON m.id=p.moduleId
+     LEFT JOIN sessions s ON s.rowid=(SELECT MAX(rowid) FROM sessions WHERE paperId=p.id)
+     LEFT JOIN totals t ON t.sessionId=s.id
      WHERE p.ownerId='local' AND m.ownerId='local' ORDER BY p.rowid DESC`,
   );
   // Only the newest attempt for each question in the latest sitting counts.
@@ -48,7 +70,28 @@ export function libraryIndex(db: AppDb) {
       AND json_extract(a.feedbackJson,'$.assessmentMode') IS NOT 'self_review'
     ORDER BY a.rowid DESC`,
   );
-  return { modules, papers, mistakes };
+  const notes = all<{
+    paperId: string;
+    questionId: string;
+    number: string;
+    folded: number;
+    writing: number;
+  }>(
+    db,
+    `SELECT s.paperId, i.questionId, json_extract(q.value,'$.number') AS number,
+       f.questionId IS NOT NULL AS folded,
+       (i.draftJson IS NOT NULL AND i.draftJson IS NOT a.responseJson AND i.excluded=0) AS writing
+     FROM sessions s JOIN papers p ON p.id=s.paperId
+     JOIN revisions r ON r.id=s.revisionId
+     JOIN sessionItems i ON i.sessionId=s.id
+     LEFT JOIN foldedCorners f ON f.revisionId=s.revisionId AND f.questionId=i.questionId
+     LEFT JOIN attempts a ON a.rowid=(SELECT MAX(rowid) FROM attempts WHERE sessionId=i.sessionId AND questionId=i.questionId)
+     JOIN json_each(r.contentJson,'$.questions') q ON json_extract(q.value,'$.id')=i.questionId
+     WHERE s.rowid IN (SELECT MAX(rowid) FROM sessions GROUP BY paperId) AND p.ownerId='local' AND p.state='ready'
+       AND (f.questionId IS NOT NULL OR (i.draftJson IS NOT NULL AND i.draftJson IS NOT a.responseJson AND i.excluded=0))
+     ORDER BY s.rowid DESC,i.rowid`,
+  );
+  return { modules, papers, mistakes, notes };
 }
 
 export function resumePaper(db: AppDb, preferred: string | null) {

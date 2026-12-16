@@ -119,11 +119,19 @@ export function getSession(db: AppDb, id: string) {
     "SELECT * FROM attempts WHERE sessionId=? ORDER BY rowid DESC",
     id,
   );
+  const folded = new Set(
+    all<{ questionId: string }>(
+      db,
+      "SELECT questionId FROM foldedCorners WHERE revisionId=?",
+      s.revisionId,
+    ).map((row) => row.questionId),
+  );
   const questions = r.questions.map((q) => {
     const item = requireValue(items.find((i) => i.questionId === q.id));
     const last = attempts.find((a) => a.questionId === q.id);
     return {
       ...q,
+      folded: folded.has(q.id),
       draft: item.draftJson
         ? (JSON.parse(item.draftJson) as StudentResponse)
         : null,
@@ -154,6 +162,29 @@ export function getSession(db: AppDb, id: string) {
       })),
     ),
   };
+}
+export function setFold(
+  db: AppDb,
+  sessionId: string,
+  questionId: string,
+  raw: unknown,
+) {
+  const { folded } = z.strictObject({ folded: z.boolean() }).parse(raw);
+  const { revisionId } = getSessionRow(db, sessionId);
+  requireValue(
+    one(
+      db,
+      "SELECT 1 FROM sessionItems WHERE sessionId=? AND questionId=?",
+      sessionId,
+      questionId,
+    ),
+  );
+  db.prepare(
+    folded
+      ? "INSERT OR IGNORE INTO foldedCorners VALUES(?,?)"
+      : "DELETE FROM foldedCorners WHERE revisionId=? AND questionId=?",
+  ).run(revisionId, questionId);
+  return { folded };
 }
 export const SaveItemSchema = z.object({
   expectedDraftVersion: z.number().int().nonnegative(),

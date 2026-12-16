@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState, useEffect, useRef, useCallback } from "react";
-import { useRouter } from "next/navigation";
+
 import {
   ChevronRight,
   ArrowLeft,
@@ -15,7 +15,13 @@ import {
 } from "lucide-react";
 import { api, post, useApi } from "@/components/api";
 import { RichContent } from "@/components/RichContent";
-import { AnswerSheet, PenMark } from "./answer-sheet";
+import { AnswerSheet } from "./answer-sheet";
+import { PenMark } from "./ink";
+import { Receipt } from "./receipt";
+import { TracingPaper } from "./tracing-paper";
+import { Fold } from "./fold";
+import { motion, useReducedMotion } from "motion/react";
+import { settle, usePaperTurn } from "@/components/folio/motion";
 import { useLibrary } from "@/components/AppShell";
 import type { getSession, AttemptView } from "./service";
 import type { StudentResponse } from "@/domain/practice";
@@ -31,8 +37,10 @@ export function Player({
   questionId?: string;
 }) {
   const { refresh, data } = useLibrary();
+  const { follow } = usePaperTurn();
   const [session, setSession] = useState<SessionView | null>(null),
     [position, setPosition] = useState(0),
+    [direction, setDirection] = useState(0),
     [error, setError] = useState("");
   const sessionId = useRef<string | null>(null);
   const load = useCallback(async () => {
@@ -121,7 +129,12 @@ export function Player({
   return (
     <>
       <div className="practice-heading">
-        <Link href={`/modules/${session.moduleId}`}>
+        <Link
+          onClick={(e) =>
+            follow(e, ".exam", `[data-paper="${session.paperId}"]`)
+          }
+          href={`/modules/${session.moduleId}`}
+        >
           <ArrowLeft size={16} />
           Module
         </Link>
@@ -159,7 +172,9 @@ export function Player({
           question={q}
           session={session}
           position={position}
+          direction={direction}
           onNavigate={(n) => {
+            setDirection(Math.sign(n - position));
             setPosition(n);
             if (questionId)
               window.history.replaceState(null, "", window.location.pathname);
@@ -172,19 +187,22 @@ export function Player({
 }
 function QuestionPanel({
   question: q,
+  direction,
   session,
   position,
   onNavigate,
   onRefresh,
 }: {
   question: PlayerItem;
+  direction: number;
   session: SessionView;
   position: number;
   onNavigate: (n: number) => void;
   onRefresh: () => Promise<SessionView | undefined>;
 }) {
-  const router = useRouter();
-  const { refresh } = useLibrary();
+  const { turn } = usePaperTurn();
+  const reduce = useReducedMotion();
+  const { refresh, show } = useLibrary();
   const empty: StudentResponse = q.kind.includes("select")
     ? { kind: "selection", optionIds: [] }
     : { kind: "written", text: "" };
@@ -351,7 +369,11 @@ function QuestionPanel({
         ...(drawing ? { excluded: true } : {}),
       });
       await onRefresh();
-      router.push(`/papers/${session.paperId}/summary?session=${session.id}`);
+      turn(
+        `/papers/${session.paperId}/summary?session=${session.id}`,
+        document.querySelector(".exam"),
+        ".result-stack",
+      );
     } catch {
     } finally {
       setBusy(false);
@@ -360,8 +382,33 @@ function QuestionPanel({
   async function summary() {
     try {
       await save();
-      router.push(`/papers/${session.paperId}/summary?session=${session.id}`);
+      turn(
+        `/papers/${session.paperId}/summary?session=${session.id}`,
+        document.querySelector(".exam"),
+        ".result-stack",
+      );
     } catch {}
+  }
+  const [folding, setFolding] = useState(false);
+  const [pendingFold, setPendingFold] = useState<boolean | null>(null);
+  async function toggleFold() {
+    const folded = !q.folded;
+    setPendingFold(folded);
+    setFolding(true);
+    setError("");
+    try {
+      await api(
+        `/api/sessions/${session.id}/folds/${encodeURIComponent(q.id)}`,
+        { method: "PUT", body: JSON.stringify({ folded }) },
+      );
+      await onRefresh();
+      void refresh();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setPendingFold(null);
+      setFolding(false);
+    }
   }
   const key = shownAttempt?.feedback?.reference.correctOptionIds;
   return (
@@ -374,10 +421,33 @@ function QuestionPanel({
         onSelect={navigate}
         onSummary={summary}
       />
-      <div className="exam">
+      <motion.div
+        initial={
+          direction && !reduce
+            ? {
+                transform: `perspective(1200px) translate3d(${direction * 15}px,4px,0) rotateY(${-direction * 3}deg) rotate(${direction * 0.6}deg)`,
+              }
+            : false
+        }
+        animate={{ transform: "none" }}
+        transition={settle}
+        className="exam"
+        data-module={session.moduleId}
+        data-current-paper={session.paperId}
+      >
+        <Fold
+          folded={pendingFold ?? q.folded}
+          disabled={folding}
+          onToggle={() => void toggleFold()}
+        />
         <article className="question-card">
           <div className="question-meta">
             <strong>Question {q.number}</strong>
+            {(pendingFold ?? q.folded) && (
+              <button className="fold-note" onClick={() => show("folds")}>
+                Folded
+              </button>
+            )}
             <span>
               {q.kind === "multi_select"
                 ? "Select all that apply"
@@ -404,11 +474,7 @@ function QuestionPanel({
             </div>
           )}
           {q.kind.includes("select") ? (
-            <div
-              className={justMarked ? "options just-marked" : "options"}
-              role="group"
-              aria-label="Answer options"
-            >
+            <div className="options" role="group" aria-label="Answer options">
               {q.options.map((option) => (
                 <label className="option" key={option.id}>
                   <input
@@ -446,7 +512,14 @@ function QuestionPanel({
                       (shownAttempt?.response.kind === "selection" &&
                         shownAttempt.response.optionIds.includes(
                           option.id,
-                        ))) && <PenMark correct={key.includes(option.id)} />}
+                        ))) && (
+                      <PenMark
+                        key={shownAttempt!.id}
+                        seed={shownAttempt!.id + option.id}
+                        draw={justMarked}
+                        correct={key.includes(option.id)}
+                      />
+                    )}
                 </label>
               ))}
             </div>
@@ -473,6 +546,27 @@ function QuestionPanel({
             <p className="error" role="alert">
               {error}
             </p>
+          )}
+          {key && shownAttempt?.feedback?.verdict === "incorrect" && (
+            <div className="key-note" data-write={justMarked || undefined}>
+              <svg
+                width="40"
+                height="27"
+                viewBox="0 0 40 27"
+                aria-hidden="true"
+              >
+                <path
+                  pathLength="1"
+                  d="M2 22Q31 29 35 3M27 9L35 2L39 12"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                />
+              </svg>
+              Key · {key.join(", ")}
+              {shownAttempt.feedback.provisional ? " (unverified)" : ""}
+            </div>
           )}
           <div className="player-actions">
             <div className="inline-actions">
@@ -579,7 +673,7 @@ function QuestionPanel({
             )}
           </div>
         </div>
-      </div>
+      </motion.div>
     </div>
   );
 }
@@ -660,6 +754,7 @@ function FeedbackPanel({
           </span>
         )}
       </div>
+      <TracingPaper attempt={attempt} />
       {f.assessmentMode === "self_review" && (
         <div className="self-review-notice">
           <p>
@@ -853,17 +948,26 @@ export function Summary({
         setResolved(s.id),
       );
   }, [resolved, paperId]);
-  const { data: s, error } = useApi<ReturnType<typeof getSummary>>(
+  const { follow } = usePaperTurn();
+  const {
+    data: s,
+    error,
+    reload,
+  } = useApi<ReturnType<typeof getSummary>>(
     resolved ? `/api/sessions/${resolved}/summary` : null,
   );
+  useEffect(() => {
+    if (!s?.pending) return;
+    const timer = setInterval(() => void reload(), 2000);
+    return () => clearInterval(timer);
+  }, [s?.pending, reload]);
   if (!s)
     return (
       <p className={error ? "error" : "loading"}>
         {error || "Loading your progress…"}
       </p>
     );
-  const correct = s.results.filter((r) => r.verdict === "correct").length,
-    provisional = s.results.filter(
+  const provisional = s.results.filter(
       (r) => r.provisional && r.assessmentMode !== "self_review",
     ).length,
     selfReviews = s.results.filter(
@@ -872,49 +976,44 @@ export function Summary({
   return (
     <>
       <div className="breadcrumb">
-        <Link href={`/modules/${s.moduleId}`}>Module</Link>
+        <Link
+          onClick={(e) =>
+            follow(e, ".result-stack", `[data-paper="${s.paperId}"]`)
+          }
+          href={`/modules/${s.moduleId}`}
+        >
+          Module
+        </Link>
         <ChevronRight size={12} />
         <span>{s.title}</span>
       </div>
-      <section className="summary-panel">
-        <CheckCircle2 size={45} />
-        <h1>
-          {s.progress.state === "completed"
-            ? "Paper completed"
-            : s.progress.included === 0
-              ? "No supported questions"
-              : "Progress so far"}
-        </h1>
-        <p>
-          {s.title} · {s.progress.submitted} of {s.progress.included} included
-          questions answered
+      <Receipt key={s.sessionId + s.progress.state} summary={s} />
+      {s.folded.length > 0 && (
+        <div className="fold-index">
+          Folded corners{" "}
+          {s.folded.map((q) => (
+            <Link
+              key={q.id}
+              href={`/papers/${paperId}/practice?question=${encodeURIComponent(q.id)}`}
+            >
+              Question {q.number}
+            </Link>
+          ))}
+        </div>
+      )}
+      {provisional > 0 && (
+        <p className="notice">
+          {provisional} provisional {provisional === 1 ? "result" : "results"}{" "}
+          included in the question counts. Official marks exclude provisional
+          grades.
         </p>
-        <Link className="button primary" href={`/modules/${s.moduleId}`}>
-          Back to module
-          <ArrowRight size={14} />
-        </Link>
-        <Link className="button ghost" href={`/papers/${paperId}/practice`}>
-          Revisit questions
-        </Link>
-      </section>
-      <div className="summary-grid">
-        <div className="summary-item">
-          <strong>{s.progress.submitted}</strong>
-          <span>Questions answered</span>
-        </div>
-        <div className="summary-item">
-          <strong>{correct}</strong>
-          <span>Correct against reference</span>
-        </div>
-        <div className="summary-item">
-          <strong>{provisional}</strong>
-          <span>Provisional assessments</span>
-        </div>
-      </div>
+      )}
       {selfReviews > 0 && (
         <p className="notice">
-          {selfReviews} written response(s) are available for self-review and
-          have not been graded.
+          {selfReviews} written{" "}
+          {selfReviews === 1 ? "response is" : "responses are"} available for
+          self-review. {selfReviews === 1 ? "It doesn’t" : "They don’t"} count
+          towards your marks.
         </p>
       )}
       {s.excluded.length > 0 && (
@@ -947,6 +1046,7 @@ export function Summary({
             </span>
             <Link
               className="source-link"
+              onClick={(e) => follow(e, ".paper-row", ".exam")}
               href={`/papers/${paperId}/practice?question=${encodeURIComponent(r.questionId)}`}
             >
               Revisit

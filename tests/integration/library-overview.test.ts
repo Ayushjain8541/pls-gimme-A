@@ -4,6 +4,7 @@ import { libraryIndex, resumePaper } from "../../src/features/library/overview";
 import {
   startSession,
   getSession,
+  setFold,
   saveItem,
   submitAttempt,
 } from "../../src/features/practice/service";
@@ -35,8 +36,16 @@ test("the library follows the latest sitting without exposing content or deletin
       number: active.questions[1].number,
       progress: active.progress,
     });
+    setFold(db, s.id, "q1", { folded: true });
+    expect(libraryIndex(db).notes).toMatchObject([
+      { questionId: "q1", folded: 1, writing: 0 },
+    ]);
+    expect(getSession(db, s.id).progress).toEqual(active.progress);
     const next = startSession(db, paper.id, true);
     expect(libraryIndex(db).mistakes).toEqual([]);
+    expect(getSession(db, next.id).questions[0].folded).toBe(true);
+    setFold(db, next.id, "q1", { folded: false });
+    expect(libraryIndex(db).notes).toEqual([]);
     expect(resumePaper(db, paper.id)?.sessionId).toBe(next.id);
     expect(getSession(db, s.id).questions[0].attempt?.id).toBe(first.id);
   } finally {

@@ -1,4 +1,5 @@
 "use client";
+import { usePaperTurn } from "@/components/folio/motion";
 import Link from "next/link";
 import { useState } from "react";
 import {
@@ -22,6 +23,7 @@ import type { Paper } from "@/features/documents/service";
 import { JsonImportDialog } from "@/features/json-import/components";
 type PaperCard = ReturnType<typeof listPapers>[number];
 export function ModuleDetail({ moduleId }: { moduleId: string }) {
+  const { follow } = usePaperTurn();
   const { data: module, error: moduleError } = useApi<Module>(
       `/api/modules/${moduleId}`,
     ),
@@ -57,7 +59,14 @@ export function ModuleDetail({ moduleId }: { moduleId: string }) {
   return (
     <>
       <div className="breadcrumb">
-        <Link href="/">Library</Link>
+        <Link
+          href="/"
+          onClick={(e) =>
+            follow(e, ".module-papers", `[data-folder="${moduleId}"]`)
+          }
+        >
+          Library
+        </Link>
         <ChevronRight size={12} />
         <span>{module?.code || "Module"}</span>
       </div>
@@ -139,7 +148,11 @@ export function ModuleDetail({ moduleId }: { moduleId: string }) {
           {error || moduleError || actionError}
         </p>
       )}
-      <div className="papers-table">
+      <div
+        className="papers-table module-papers"
+        data-module={moduleId}
+        data-loaded={papers ? "yes" : undefined}
+      >
         <div className="papers-header">
           <span>PAPER</span>
           <span>STATUS</span>
@@ -147,7 +160,7 @@ export function ModuleDetail({ moduleId }: { moduleId: string }) {
           <span />
         </div>
         {visible?.map((p) => (
-          <div className="paper-row" key={p.id}>
+          <div className="paper-row" data-paper={p.id} key={p.id}>
             <div className="paper-info">
               <span className="file-icon">
                 <FileText size={18} />
@@ -190,6 +203,7 @@ export function ModuleDetail({ moduleId }: { moduleId: string }) {
               {p.state === "ready" ? (
                 <Link
                   className="button small"
+                  onClick={(e) => follow(e, ".paper-row", ".exam")}
                   href={`/papers/${p.id}/practice`}
                 >
                   {p.progress.state === "completed"

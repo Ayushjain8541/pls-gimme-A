@@ -6,6 +6,7 @@ export function getSummary(db: AppDb, sessionId: string) {
     .filter((q) => !q.excluded && q.attempt?.feedback)
     .map((q) => ({
       questionId: q.id,
+      score: q.attempt!.feedback!.score,
       number: q.number,
       attemptId: q.attempt!.id,
       verdict: q.attempt!.feedback!.verdict,
@@ -19,6 +20,10 @@ export function getSummary(db: AppDb, sessionId: string) {
     moduleId: s.moduleId,
     progress: s.progress,
     results,
+    folded: s.questions
+      .filter((q) => q.folded)
+      .map((q) => ({ id: q.id, number: q.number })),
+    pending: s.questions.some((q) => q.attempt?.status === "pending"),
     excluded: s.questions.filter((q) => q.excluded).map((q) => q.number),
     skipped: s.questions
       .filter((q) => q.skipReason && !q.excluded && !q.attempt)

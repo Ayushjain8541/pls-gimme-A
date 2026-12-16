@@ -1,4 +1,6 @@
 "use client";
+import { ReviewBook } from "@/features/library/review-book";
+import { originCover, usePaperTurn } from "./folio/motion";
 import { Dialog } from "@base-ui/react/dialog";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -8,7 +10,7 @@ import type { libraryIndex } from "@/features/library/overview";
 import { JsonImportDialog } from "@/features/json-import/components";
 import { post, useApi } from "./api";
 
-type Panel = "create" | "search" | "mistakes" | "import" | "info";
+type Panel = "create" | "search" | "mistakes" | "folds" | "import" | "info";
 type Index = ReturnType<typeof libraryIndex>;
 const LibraryContext = createContext<{
   data: Index | null;
@@ -25,6 +27,7 @@ const titles = {
   create: "New module",
   search: "Search your library",
   mistakes: "Mistake book",
+  folds: "Mistake book",
   import: "Import into a module",
   info: "Your practice space",
 };
@@ -65,12 +68,31 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     args.join(" ").toLowerCase().includes(query.trim().toLowerCase());
   const modules = data?.modules.filter((m) => match(m.code, m.title)) ?? [];
   const papers = data?.papers.filter((p) => match(p.title, p.code)) ?? [];
-  const byId = new Map(data?.papers.map((p) => [p.id, p]));
+  const { follow } = usePaperTurn();
+  function home(e: React.MouseEvent<HTMLAnchorElement>) {
+    const moduleId =
+      document.querySelector<HTMLElement>("[data-module]")?.dataset.module;
+    if (!moduleId) return;
+    const id = document.querySelector<HTMLElement>("[data-current-paper]")
+      ?.dataset.currentPaper;
+    const cover = id && originCover() === id ? id : null;
+    follow(
+      e,
+      ".exam,.result-stack,.module-papers",
+      cover ? `[data-cover="${cover}"]` : `[data-folder="${moduleId}"]`,
+    );
+  }
+  const book = panel === "mistakes" || panel === "folds";
   return (
     <LibraryContext.Provider value={{ data, error, refresh: reload, show }}>
       <header className="fhead">
         <div>
-          <Link href="/" className="logo" aria-label="GimmeA home">
+          <Link
+            href="/"
+            onClick={home}
+            className="logo"
+            aria-label="GimmeA home"
+          >
             Gimme
             <span>
               A
@@ -86,7 +108,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </span>
           </Link>
           <nav aria-label="Workspace">
-            <Link href="/" className={path === "/" ? "active" : ""}>
+            <Link
+              href="/"
+              onClick={home}
+              className={path === "/" ? "active" : ""}
+            >
               Library
             </Link>
             <button onClick={() => show("mistakes")}>
@@ -129,7 +155,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         >
           <Dialog.Portal>
             <Dialog.Backdrop className="shade" />
-            <Dialog.Popup className="modal library-modal">
+            <Dialog.Popup
+              className={
+                book ? "modal library-modal review-book" : "modal library-modal"
+              }
+            >
               <Dialog.Close className="icon-button close" aria-label="Close">
                 <X />
               </Dialog.Close>
@@ -165,36 +195,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <p role="alert">{error}</p>
               ) : !data ? (
                 <p>Loading library…</p>
-              ) : panel === "mistakes" ? (
-                <>
-                  <p>
-                    Incorrect and partly correct answers from your latest
-                    attempts.
-                  </p>
-                  {!data.mistakes.length && <p>No mistakes to review.</p>}
-                  {data.mistakes.map((item) => {
-                    const paper = byId.get(item.paperId);
-                    if (!paper) return null;
-                    return (
-                      <Link
-                        key={paper.id + ":" + item.questionId}
-                        className="lookup"
-                        onClick={close}
-                        href={`/papers/${paper.id}/practice?question=${encodeURIComponent(item.questionId)}`}
-                      >
-                        <span>
-                          {paper.code} · Question {item.number}
-                          <small>
-                            {paper.title}
-                            {item.provisional ? " · Provisional" : ""}
-                            {item.disputed ? " · Flagged" : ""}
-                          </small>
-                        </span>
-                        <ArrowUpRight />
-                      </Link>
-                    );
-                  })}
-                </>
+              ) : book ? (
+                <ReviewBook
+                  data={data}
+                  close={close}
+                  folds={panel === "folds"}
+                />
               ) : panel === "search" ? (
                 <>
                   <input

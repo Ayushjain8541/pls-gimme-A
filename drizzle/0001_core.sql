@@ -14,3 +14,14 @@ CREATE INDEX IF NOT EXISTS papers_module ON papers(moduleId);
 CREATE INDEX IF NOT EXISTS attempts_session ON attempts(sessionId,questionId,createdAt);
 CREATE TABLE IF NOT EXISTS aiArtifacts(cacheKey TEXT PRIMARY KEY,task TEXT NOT NULL,name TEXT NOT NULL,model TEXT NOT NULL,contentJson TEXT NOT NULL,createdAt TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS jsonImports(paperId TEXT PRIMARY KEY REFERENCES papers(id),moduleId TEXT NOT NULL REFERENCES modules(id),inputHash TEXT NOT NULL,originalDocumentId TEXT NOT NULL REFERENCES documents(id),UNIQUE(moduleId,inputHash));
+
+-- Folds belong to the sheet, independently of draft edits and repeat sittings.
+CREATE TABLE IF NOT EXISTS foldedCorners (
+  revisionId TEXT NOT NULL REFERENCES revisions(id),
+  questionId TEXT NOT NULL,
+  PRIMARY KEY(revisionId, questionId)
+);
+CREATE TABLE IF NOT EXISTS folderColours (
+  moduleId TEXT PRIMARY KEY REFERENCES modules(id),
+  colour INTEGER NOT NULL CHECK(colour BETWEEN 0 AND 4)
+);

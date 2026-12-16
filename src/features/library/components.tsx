@@ -1,7 +1,10 @@
 "use client";
 import Link from "next/link";
+import { Stamp } from "../practice/receipt";
+import { Folder } from "./folder";
+import { usePaperTurn } from "@/components/folio/motion";
 import { useEffect, useState } from "react";
-import { ArrowRight, ArrowUpRight, Plus, Upload } from "lucide-react";
+import { ArrowRight, Plus, Upload } from "lucide-react";
 import { useLibrary } from "@/components/AppShell";
 import { api } from "@/components/api";
 import type { resumePaper } from "./overview";
@@ -37,9 +40,6 @@ export function Library() {
       alive = false;
     };
   }, []);
-  const counts = new Map<string, number>();
-  for (const p of data?.papers ?? [])
-    counts.set(p.moduleId, (counts.get(p.moduleId) ?? 0) + 1);
   return (
     <>
       <div className="ftitle">
@@ -64,29 +64,14 @@ export function Library() {
               Modules ({data.modules.length})<span className="dash" />
             </div>
             <div className="folders">
-              {data.modules.map((m, i) => {
-                const n = counts.get(m.id) ?? 0;
-                return (
-                  <Link
-                    key={m.id}
-                    href={`/modules/${m.id}`}
-                    className={"folder f" + (i % 5)}
-                    title={m.code + " · " + m.title}
-                  >
-                    <span className="folderback" />
-                    <span className="fileedge" />
-                    <span className="fileedge second" />
-                    <span className="tabcode">{m.code}</span>
-                    <span className="flap">
-                      <span>{m.title}</span>
-                      <small>
-                        {n} {n === 1 ? "paper" : "papers"}
-                        <ArrowUpRight />
-                      </small>
-                    </span>
-                  </Link>
-                );
-              })}
+              {data.modules.map((m) => (
+                <Folder
+                  key={m.id}
+                  folder={m}
+                  current={paper?.sessionId ? paper.id : undefined}
+                  papers={data.papers.filter((p) => p.moduleId === m.id)}
+                />
+              ))}
               {!data.modules.length && (
                 <button className="folder f0" onClick={() => show("create")}>
                   <span className="folderback" />
@@ -121,6 +106,7 @@ function Cover({
   hasModules: boolean;
 }) {
   const { show } = useLibrary();
+  const { follow } = usePaperTurn();
   const complete = p?.progress.state === "completed";
   return (
     <section className="resume">
@@ -135,7 +121,7 @@ function Cover({
         <span className="dash" />
       </div>
       <div className="sheets">
-        <div className="cover">
+        <div className="cover" data-cover={p?.id}>
           <svg className="clip" viewBox="0 0 45 102">
             <defs>
               <linearGradient id="metal">
@@ -198,14 +184,19 @@ function Cover({
                   </span>
                 ))}
               </div>
-              <div className="hand">
-                {complete
-                  ? "All done!"
-                  : p.sessionId
-                    ? "You left off here"
-                    : "Ready when you are"}
+              <div className={complete ? "mini-stamp" : "hand"}>
+                {complete ? (
+                  <Stamp sessionId={p.sessionId!} />
+                ) : p.sessionId ? (
+                  "You left off here"
+                ) : (
+                  "Ready when you are"
+                )}
               </div>
               <Link
+                onClick={(e) =>
+                  follow(e, ".cover", complete ? ".result-stack" : ".exam")
+                }
                 className="button primary"
                 href={
                   complete

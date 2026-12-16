@@ -3,8 +3,10 @@ import localFont from "next/font/local";
 import "./globals.css";
 import "./folio.css";
 import "./practice.css";
+import "./stationery.css";
 import "katex/dist/katex.min.css";
 import { AppShell } from "@/components/AppShell";
+import { settle } from "@/components/folio/timing";
 
 const sans = localFont({
   src: "./fonts/dm-sans.woff2",
@@ -36,6 +38,12 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      style={
+        {
+          "--folio-duration": `${settle.duration}s`,
+          "--folio-ease": `cubic-bezier(${settle.ease.join(", ")})`,
+        } as React.CSSProperties
+      }
       className={`${sans.variable} ${serif.variable} ${ink.variable} ${mono.variable}`}
     >
       <body>
