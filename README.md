@@ -2,31 +2,49 @@
 
 # GimmeA
 
-**Practise past papers one question at a time. Come back to the ones you missed.**
+**Practise past papers one question at a time. Fold a corner to come back later.**
 
 [Run locally](#run-locally) · [Try the sample paper](#try-the-sample-paper) · [Import your own](#import-your-own-paper) · [Optional AI](#optional-ai) · [Development](#development)
 
 </div>
 
-![GimmeA library with four module folders and a clipped Computer Organisation paper ready to resume at question 03](docs/images/library.png)
+<picture>
+  <source media="(prefers-reduced-motion: no-preference)" srcset="docs/images/library.webp">
+  <img src="docs/images/library.png" alt="Four module folders with three papers fanned out of Computer Organisation. A paperclip marks Memory &amp; Representation, ready to resume at question 03.">
+</picture>
 
-Each module gets a folder. The paper on top opens at your last question, even if you stopped halfway through a written answer. GimmeA saves your papers, drafts and attempts on your computer. **No API key is needed to practise.**
+GimmeA keeps your papers, drafts and attempts on your computer. The clipped paper opens where you left off, even halfway through a written answer. **No API key is needed to practise.**
 
-## Inside a paper
+Hover over a folder or tap its paper count to fan out the papers. Only the sheet under your pointer lifts. If the folder holds more than three papers, swipe through the stack or use <kbd>←</kbd> and <kbd>→</kbd>. Select the module name for the full list or the palette to change the folder colour.
 
-The answer sheet shows where you stand. Here, **01** is correct, **02** needs another look and **03** has a saved draft. GimmeA keeps the reference answer and worked explanation hidden until you submit.
+## A question worth keeping
 
-![Question 03 of Memory and Representation with a saved choice, a green tick for 01 and a red cross for 02](docs/images/practice.png)
+You got **01** right, missed **02** and picked **C** for **03**. But was it a guess? Click or drag the top-right corner of **03** to fold it. Even if you get it right, you can find it again.
 
-### A second shot at question 02
+![Question 03 with a gold fold and a saved choice. The answer sheet shows a tick on 01, a cross on 02 and a folded corner on 03.](docs/images/practice.png)
 
-Open the **Mistake book** to find incorrect and partly correct answers across modules. Select a question, read the explanation and choose **Try again**. A correct answer clears the entry while preserving your earlier attempt.
+### Back to question 02
+
+Open the **Mistake book** from any module. **Mistakes** collects incorrect and partly correct answers, **Folded** keeps the questions you marked, and **Drafts** holds answers you saved without submitting. A question can appear in more than one tab.
 
 <p align="center">
   <a href="docs/images/module.png"><img src="docs/images/module.png" width="32%" alt="Module folder with one paper in progress and two ready to start"></a>
-  <a href="docs/images/mistake-book.png"><img src="docs/images/mistake-book.png" width="32%" alt="Mistake book linking to question 02 in Memory and Representation"></a>
-  <a href="docs/images/feedback.png"><img src="docs/images/feedback.png" width="32%" alt="Question 02 marked incorrect, with the selected answer, correct answer and worked calculation"></a>
+  <a href="docs/images/mistake-book.png"><img src="docs/images/mistake-book.png" width="32%" alt="Mistake book with one mistake, one folded question and one draft. The mistake links to question 02."></a>
+  <a href="docs/images/feedback.png"><img src="docs/images/feedback.png" width="32%" alt="Question 02 with a red cross beside 8 bits, a green tick beside 32 bits and the calculation below."></a>
 </p>
+
+Choose **Question 02** to see where you went wrong. Select **Try again** and submit a correct answer to clear the mistake. Your previous attempt stays in your history.
+
+### Check your working
+
+After submitting a written answer, choose **Compare on tracing paper**. Drag the crease to reveal more of either answer, or choose **Side by side** to read both in full.
+
+<p align="center">
+  <a href="docs/images/tracing-paper.png"><img src="docs/images/tracing-paper.png" width="49%" alt="A draggable crease separates the reference answer about zero-based addresses from the student's working."></a>
+  <a href="docs/images/completion.png"><img src="docs/images/completion.png" width="49%" alt="Completed paper stamped in red, with 6 of 6 answered, 4 of 5 correct, one mistake and one folded question."></a>
+</p>
+
+The **Completed** stamp means you finished the paper. Here, **6/6** questions were answered and **4/5** graded answers were correct. The written response was for self-review, so it stays out of the score. The sample key is unverified, which makes the score provisional.
 
 > [!TIP]
 > Press <kbd>⌘</kbd> + <kbd>K</kbd> or <kbd>Ctrl</kbd> + <kbd>K</kbd> to find a paper by module code, title or year. On smaller screens, tap **Answer sheet** to jump between questions.
@@ -52,8 +70,21 @@ Open [GimmeA at 127.0.0.1:3000](http://127.0.0.1:3000). The app creates its SQLi
 1. Choose **New module**. Enter `CS2100` and `Computer Organisation`, then choose **Create module**.
 2. Open the folder and choose **Import JSON**. Select the [sample file](docs/sample-paper.json) from your checkout, or paste its raw contents.
 3. Choose **Validate JSON** → **Import paper** → **Start practice**.
-4. To recreate the progress shown above, submit **B** for both **01** and **02**. Move to **03**, select **C** and wait for **Saved**. Return to **Library** to see your resume sheet.
-5. Open **Mistake book** → **Question 02** → **Try again**. Use the explanation to correct your answer and watch the entry disappear.
+4. Answer a question and choose **Submit answer** to reveal the explanation. Fold a corner, return to **Library** and open **Mistake book** → **Folded** to jump back in.
+
+<details>
+<summary><strong>Recreate the screenshots with the sample paper</strong> (contains answers)</summary>
+
+Start with **Memory &amp; Representation** and no folded corners. You only need the CS2100 module. The other folders in the library are examples.
+
+1. Submit **B** for both **01** and **02**. The answer sheet shows a tick, then a cross.
+2. On **03**, select **C**, wait for **Saved** and fold the corner. Open **Mistake book** to see **02** under **Mistakes** and **03** under both **Folded** and **Drafts**.
+3. Submit **C** for **03**, then **B** and **C** together for **04**.
+4. On **05**, explain why the last address is 65,535. Submit your answer and choose **Compare on tracing paper**.
+5. Submit **D** for **06** and choose **View summary**. Try **Replay stamp** or turn on **Stamp sound**.
+6. Go to **Mistake book** → **Question 02** → **Try again** and submit **C**. The mistake clears and **03** stays folded.
+
+</details>
 
 ## Import your own paper
 
@@ -74,6 +105,7 @@ If validation fails, choose **Copy repair prompt** and send it with the previous
 - **Written responses** in JSON papers reveal a worked answer for self-review. Self-review awards no marks. **Assess with AI (optional)** requests a provisional grade.
 - **Skip for now** leaves the question incomplete. Drawing and unsupported items are excluded from scoring.
 - **Try again** retries one question. **Start a new attempt** starts a fresh sitting and keeps the previous one. The mistake book uses the latest answer to each included question in the most recent sitting.
+- **Folded corners** carry over to new attempts on the same paper revision. Select **Unfold corner** to remove one.
 
 </details>
 
@@ -138,7 +170,7 @@ JSON validation, local marking, self-review and Markdown extraction run on your 
 
 ## Development
 
-GimmeA uses Next.js, React, TypeScript, Base UI and SQLite. Run `npm run dev` for live editing. Stop the development server before running the browser suite.
+GimmeA uses Next.js, React, TypeScript, Base UI, Motion and SQLite. Folio’s [shared timing](src/components/folio/timing.ts) keeps the folder, page and stamp animations in sync. Run `npm run dev` for live editing. Stop the development server before running the browser suite.
 
 <details>
 <summary><strong>Run the checks</strong></summary>
