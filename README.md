@@ -65,6 +65,10 @@ Open [GimmeA at 127.0.0.1:3000](http://127.0.0.1:3000). The app creates its SQLi
 
 ## Deploy on Vercel
 
+This repository is connected to the `gimmea` project on Vercel. Pushing to `main` starts a production build of both services. Vercel updates the live site when the build succeeds.
+
+### Set up your own deployment
+
 [vercel.json](vercel.json) defines two [Vercel services](https://vercel.com/docs/services). Next.js handles the website and every public API route. It sends PDF bytes to a private Python service that streams back text and page images. Vercel injects `PDF_SERVICE_URL` into the Next.js function through a [service binding](https://vercel.com/docs/services/bindings). Leave that variable unset.
 
 1. From the repository root, run `npx vercel@latest link` and select your project.
