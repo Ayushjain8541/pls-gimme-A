@@ -24,9 +24,12 @@ import { EVALUATE, REPLY } from "../server/ai/prompts";
 import { getMessages } from "../features/followup/service";
 import { getPaper } from "../features/documents/service";
 import { AppError } from "../server/errors";
-export async function runNextJob(db: AppDb, ai: AiGateway): Promise<boolean> {
+export async function runNextJob(
+  db: AppDb,
+  ai: AiGateway,
+  job = claimJob(db),
+): Promise<boolean> {
   ai = new CachedIngestionGateway(db, ai);
-  const job = claimJob(db);
   if (!job) return false;
   const timer = setInterval(() => {
     db.prepare(

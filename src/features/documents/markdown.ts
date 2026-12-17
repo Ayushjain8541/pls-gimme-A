@@ -35,7 +35,7 @@ export async function sourceMarkdown(
   const sections = [
     "# Page-marked PDF source transcript",
     `Source filename: ${JSON.stringify(doc.originalName)}\nDocument role: ${doc.role}\nSource SHA-256: ${source.hash}\nPhysical PDF pages: ${extracted.pages.length}`,
-    "Local embedded-text extraction only: no LLM, OCR, summarization, question splitting or answer generation. This is a source aid, not practice JSON. Check the original PDF for figures, scanned text, table layout, equations and code-label alignment. Text-layer reading order and glyphs can differ from the visible page. Preserve the wording; do not replace it with a summary.",
+    "Embedded-text extraction only: no LLM, OCR, summarization, question splitting or answer generation. This is a source aid, not practice JSON. Check the original PDF for figures, scanned text, table layout, equations and code-label alignment. Text-layer reading order and glyphs can differ from the visible page. Preserve the wording; do not replace it with a summary.",
   ];
   for (const page of extracted.pages) {
     sections.push(`## PDF page ${page.page}`);

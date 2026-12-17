@@ -1,3 +1,5 @@
+import { hosted } from "../../server/access";
+import { aiConfigured } from "../../server/config";
 import { randomUUID } from "node:crypto";
 import type { AppDb } from "../../server/db/client";
 import { one } from "../../server/db/queries";
@@ -23,6 +25,12 @@ export function enqueueJob(
   key: string,
   payload: unknown,
 ): Job {
+  if (hosted() && !aiConfigured())
+    throw new AppError(
+      "ai_setup_required",
+      "Claude is not configured on this deployment. Import a prepared JSON paper to practise without AI.",
+      503,
+    );
   db.prepare(
     "INSERT OR IGNORE INTO jobs(id,kind,dedupeKey,status,stage,payload,availableAt,createdAt) VALUES(?,?,?,?,?,?,?,?)",
   ).run(

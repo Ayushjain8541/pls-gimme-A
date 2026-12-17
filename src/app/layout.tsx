@@ -27,8 +27,7 @@ const mono = localFont({ src: "./fonts/plex.woff2", variable: "--plex" });
 
 export const metadata: Metadata = {
   title: "GimmeA · Past papers",
-  description:
-    "Practise past papers one question at a time. Your work stays on this computer.",
+  description: "Practise past papers one question at a time.",
 };
 export default function RootLayout({
   children,

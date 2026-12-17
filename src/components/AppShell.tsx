@@ -38,7 +38,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [panel, show] = useState<Panel | null>(null),
     [query, setQuery] = useState(""),
     [target, setTarget] = useState("");
-  const { data: status } = useApi<{ aiConfigured: boolean }>(
+  const { data: status } = useApi<{ aiConfigured: boolean; hosted: boolean }>(
     panel === "info" ? "/api/status" : null,
   );
   useEffect(() => {
@@ -175,7 +175,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               ) : panel === "info" ? (
                 <>
                   <p>
-                    Your papers, answers and drafts are stored on this computer.
+                    {status?.hosted
+                      ? "Your papers, answers and drafts are stored in your private Vercel library."
+                      : status &&
+                        "Your papers, answers and drafts are stored on this computer."}{" "}
                     Press ⌘K or Ctrl+K to find a module or paper.
                   </p>
                   <p>

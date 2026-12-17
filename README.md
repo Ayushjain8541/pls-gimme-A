@@ -4,7 +4,7 @@
 
 **Practise past papers one question at a time. Fold a corner to come back later.**
 
-[Run locally](#run-locally) · [Try the sample paper](#try-the-sample-paper) · [Import your own](#import-your-own-paper) · [Optional AI](#optional-ai) · [Development](#development)
+[Run locally](#run-locally) · [Deploy on Vercel](#deploy-on-vercel) · [Try the sample paper](#try-the-sample-paper) · [Import your own](#import-your-own-paper) · [Optional AI](#optional-ai) · [Development](#development)
 
 </div>
 
@@ -13,7 +13,7 @@
   <img src="docs/images/library.png" alt="Four module folders with three papers fanned out of Computer Organisation. A paperclip marks Memory &amp; Representation, ready to resume at question 03.">
 </picture>
 
-GimmeA keeps your papers, drafts and attempts on your computer. The clipped paper opens where you left off, even halfway through a written answer. **No API key is needed to practise.**
+The clipped paper opens where you left off, even halfway through a written answer. Keep your library on your computer or host a private copy on Vercel. **No API key is needed to practise.**
 
 Hover over a folder or tap its paper count to fan out the papers. Only the sheet under your pointer lifts. If the folder holds more than three papers, swipe through the stack or use <kbd>←</kbd> and <kbd>→</kbd>. Select the module name for the full list or the palette to change the folder colour.
 
@@ -62,6 +62,21 @@ npm start
 ```
 
 Open [GimmeA at 127.0.0.1:3000](http://127.0.0.1:3000). The app creates its SQLite database on first use.
+
+## Deploy on Vercel
+
+[vercel.json](vercel.json) defines two [Vercel services](https://vercel.com/docs/services). Next.js handles the website and every public API route. It sends PDF bytes to a private Python service that streams back text and page images. Vercel injects `PDF_SERVICE_URL` into the Next.js function through a [service binding](https://vercel.com/docs/services/bindings). Leave that variable unset.
+
+1. From the repository root, run `npx vercel@latest link` and select your project.
+2. Connect a **private** Vercel Blob store to Production. This supplies `BLOB_READ_WRITE_TOKEN`. Use a dedicated store for this library.
+3. Run `npx vercel@latest env add GIMMEA_PASSWORD --environment production --sensitive` and enter a unique, randomly generated password. Keep it in a password manager.
+4. Run `npx vercel@latest deploy --prod`. Sign in with the username `gimmea` and your password. Import the [sample paper](#try-the-sample-paper) to get started.
+
+The hosted library starts empty. Private Blob storage holds source files, rendered pages and a compressed SQLite snapshot. Each request opens a temporary copy. A conflicting save asks you to reload. This design suits a small, single-user library. Everyone with the password shares the same papers and results. Use separate credentials and storage for previews.
+
+To test both services locally, run `npx vercel@latest dev --local --listen 127.0.0.1:3000` with the port free. Local development uses the on-disk library. The standalone `npm run dev` workflow uses the [local Python interpreter](#pdf-support).
+
+Vercel's [function payload limits](https://vercel.com/docs/functions/limitations) apply before the local file limits below. Keep uploads under 4.5 MB with the default settings. Optional Claude features require a separate `ANTHROPIC_API_KEY` in Vercel. The hosted app processes one queued job after a request and checks for more work on subsequent requests. While a job runs, the library is read-only. Use the local worker for long conversions.
 
 ## Try the sample paper
 
@@ -155,11 +170,11 @@ The default model is `claude-haiku-5-5`. Override `ANTHROPIC_MODEL_INGEST`, `ANT
 ## Storage and privacy
 
 > [!IMPORTANT]
-> GimmeA is a single-user app. Keep it bound to the loopback address. It has no authentication for public access.
+> Keep the standalone server bound to the loopback address. It has no login. The Vercel deployment requires a password and has one shared library.
 
 By default, uploaded files and the SQLite database live in `.data/`, outside version control. Stop the app and worker before backing up the entire directory. If you customised `DATA_DIR` or `DATABASE_PATH`, include both locations.
 
-JSON validation, local marking, self-review and Markdown extraction run on your computer. App-hosted AI operations send the relevant content and responses to Anthropic and can incur API charges. Files you share with a separate chat follow that provider’s privacy terms.
+JSON validation, marking, self-review and Markdown extraction run where you host GimmeA. App-hosted AI operations send the relevant content and responses to Anthropic and can incur API charges. Files you share with a separate chat follow that provider’s privacy terms.
 
 | Input | Limit |
 | --- | --- |

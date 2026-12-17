@@ -4,7 +4,9 @@ import path from "node:path";
 import { z } from "zod";
 import { getDb, type AppDb } from "./db/client";
 import { one } from "./db/queries";
-import { checkLocalRequest, errorResponse, readJson } from "./http";
+import { withLibrary, materialize } from "./hosted-library";
+import { accessDenied, checkOrigin, hosted } from "./access";
+import { errorResponse, readJson } from "./http";
 import { AppError, requireValue } from "./errors";
 import { aiConfigured } from "./config";
 import {
@@ -19,7 +21,6 @@ import {
   getPaper,
   attachSolution,
   readSource,
-  storageDir,
 } from "../features/documents/service";
 import { sourceMarkdown } from "../features/documents/markdown";
 import { buildExternalSolutionPrompt } from "../features/documents/solution-prompt";
@@ -65,9 +66,34 @@ export async function handleRequest(
   connection?: AppDb,
 ): Promise<Response> {
   try {
-    checkLocalRequest(req);
-    const db = connection || getDb(),
-      url = new URL(req.url),
+    const denied = accessDenied(req);
+    if (denied) return denied;
+    checkOrigin(req);
+    if (hosted() && !connection) {
+      return await withLibrary(async (db) => {
+        const { busy, workDue, runHostedJob } = await import("./hosted-jobs");
+        if (req.method !== "GET" && busy(db))
+          throw new AppError(
+            "busy",
+            "A paper is being processed. Try again shortly.",
+            409,
+            true,
+          );
+        const response = await dispatch(db);
+        if (workDue(db)) {
+          const { after } = await import("next/server");
+          after(runHostedJob);
+        }
+        return response;
+      });
+    }
+    return await dispatch(connection || getDb());
+  } catch (e) {
+    return errorResponse(e);
+  }
+
+  async function dispatch(db: AppDb) {
+    const url = new URL(req.url),
       p = url.pathname.split("/").filter(Boolean).slice(1),
       method = req.method;
     const body = () => readJson(req);
@@ -77,7 +103,7 @@ export async function handleRequest(
         return json({ paper: resumePaper(db, url.searchParams.get("paper")) });
     }
     if (p[0] === "status" && method === "GET")
-      return json({ aiConfigured: aiConfigured() });
+      return json({ aiConfigured: aiConfigured(), hosted: hosted() });
     if (p[0] === "import-format" && method === "GET") {
       const download = url.searchParams.get("download");
       if (download && ["prompt", "example", "schema"].includes(download))
@@ -335,14 +361,17 @@ export async function handleRequest(
         mode,
         url.searchParams.get("attemptId") || undefined,
       );
-      return new Response(readFileSync(f.path), {
-        headers: {
-          "Content-Type": f.mime,
-          "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(f.name)}`,
-          "X-Content-Type-Options": "nosniff",
-          "Cache-Control": "no-store",
+      return new Response(
+        readFileSync(await materialize(db, path.basename(f.path))),
+        {
+          headers: {
+            "Content-Type": f.mime,
+            "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(f.name)}`,
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "no-store",
+          },
         },
-      });
+      );
     }
     if (p[0] === "assets" && method === "GET") {
       const asset = requireValue(
@@ -364,7 +393,7 @@ export async function handleRequest(
         url.searchParams.get("attemptId") || undefined,
       );
       return new Response(
-        readFileSync(path.join(storageDir(db), asset.storageKey)),
+        readFileSync(await materialize(db, asset.storageKey)),
         {
           headers: {
             "Content-Type": "image/png",
@@ -375,7 +404,5 @@ export async function handleRequest(
       );
     }
     throw new AppError("not_found", "Page not found.", 404);
-  } catch (e) {
-    return errorResponse(e);
   }
 }

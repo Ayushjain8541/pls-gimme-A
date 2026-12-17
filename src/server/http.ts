@@ -1,21 +1,5 @@
 import { z } from "zod";
 import { AppError } from "./errors";
-export function checkLocalRequest(req: Request) {
-  const url = new URL(req.url);
-  const host = req.headers.get("host") || url.host;
-  const name = host.startsWith("[")
-    ? host.slice(0, host.indexOf("]") + 1)
-    : host.split(":")[0];
-  if (!["localhost", "127.0.0.1", "[::1]"].includes(name))
-    throw new AppError(
-      "forbidden",
-      "This app accepts local requests only.",
-      403,
-    );
-  const origin = req.headers.get("origin");
-  if (origin && origin !== url.origin && origin !== `http://${host}`)
-    throw new AppError("forbidden", "Requests must come from this app.", 403);
-}
 export function errorResponse(e: unknown) {
   if (e instanceof z.ZodError)
     return Response.json(

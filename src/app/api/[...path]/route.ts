@@ -1,4 +1,6 @@
 import { handleRequest } from "@/server/router";
+export const maxDuration = 300;
+export const preferredRegion = "sin1";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const route = (request: Request) => handleRequest(request);
